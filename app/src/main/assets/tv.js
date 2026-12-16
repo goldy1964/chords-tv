@@ -134,6 +134,8 @@
           overlap = Math.min(r.right, cr.right) - Math.max(r.left, cr.left);
           side = overlap > 0 ? 0 : Math.abs(p.x - c.x);
         } else {
+          // ימינה/שמאלה נשארים באותה שורה - לא קופצים לשורה אחרת במסך
+          if (Math.abs(p.y - c.y) > Math.max(r.height, cr.height)) continue;
           if (pass === 0) {
             if (dir === 'right' && r.left < cr.right - 4) continue;
             if (dir === 'left' && r.right > cr.left + 4) continue;
@@ -241,6 +243,7 @@
   function focusNewPanel() {
     var before = new Set(candidates());
     var from = document.activeElement;
+    var fr = from && from.getBoundingClientRect ? from.getBoundingClientRect() : null;
     var tries = 0;
     (function check() {
       tries++;
@@ -250,6 +253,14 @@
       });
       // הכפתור שלחצנו עליו עדיין גלוי ולא מכוסה (למשל בחירת טורים) - לא מזיזים את הסימון
       var fromStill = from && from !== document.body && document.contains(from) && isVisible(from) && document.activeElement === from;
+      // הכפתור צויר מחדש באותו מקום (למשל בחירת טורים) - מסמנים את הכפתור החדש שבאותו מקום
+      if (from && !document.contains(from) && fr && fr.width) {
+        var same = nearestTo({ x: fr.left + fr.width / 2, y: fr.top + fr.height / 2 });
+        if (same) {
+          var sr = same.getBoundingClientRect();
+          if (Math.abs(sr.left - fr.left) < 12 && Math.abs(sr.top - fr.top) < 12) { focusEl(same); return; }
+        }
+      }
       if (fresh.length >= 2 && !fromStill) {
         // לא לנחות על כפתור הסגירה (✕) של התפריט
         var real = fresh.filter(function (el) { return !isCloser(el); });
