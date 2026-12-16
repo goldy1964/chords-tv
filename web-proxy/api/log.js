@@ -7,6 +7,8 @@ import { hasStore, redis, ilDate, dayKey, KEEP_SECONDS } from '../lib/store.js';
 const MAX_LINES = 300;
 const MAX_BYTES = 20000;
 const buf = globalThis.__tvlog || (globalThis.__tvlog = []);
+// שורה מהמאגר (זמן|גרסה|מכשיר|טקסט) בחזרה לצורה הקריאה: שעה, ואז הטקסט
+const fmt = (r) => { const p = r.split('|'); return p.length < 4 ? r : p[0].slice(11, 19) + ' ' + (p[1] ? '[' + p[1] + (p[2] ? ' ' + p[2] : '') + '] ' : '') + p.slice(3).join('|'); };
 const clean = (s, n) => String(s == null ? '' : s).replace(/[|\r\n]/g, ' ').slice(0, n);
 
 export default async function handler(req, res) {
@@ -16,7 +18,7 @@ export default async function handler(req, res) {
     if (hasStore) {
       try {
         const [rows] = await redis([['LRANGE', dayKey(ilDate()), -MAX_LINES, -1]]);
-        if (rows && rows.length) return res.status(200).send(rows.join('\n'));
+        if (rows && rows.length) return res.status(200).send(rows.map(fmt).join('\n'));
       } catch (e) { console.log('TVLOG store read failed', e.message); }
     }
     return res.status(200).send(buf.join('\n'));
