@@ -227,7 +227,8 @@
       if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 10) { target = el; break; }
       el = el.parentElement;
     }
-    target.scrollBy({ top: amount, behavior: 'smooth' });
+    // גלילה מיידית (בלי אנימציה) - מהירה גם בטלוויזיה איטית, וגם כשמחזיקים את החץ לחוץ
+    target.scrollBy({ top: amount, behavior: 'auto' });
   }
   window.__chordsTvScroll = function (pages) { scrollPage(innerHeight * 0.6 * pages); };
 
@@ -332,12 +333,16 @@
     if (!ok) { var f = (lastRect && nearestTo(lastRect)) || firstOnScreen(); if (f) focusEl(f); return; }
     if (isText(a)) { if (!editing) setEditing(true); return; }
     if (a.tagName === 'SELECT') return;
-    focusNewPanel();
+    // בתוך מסך השיר (טורים, טרנספוז, גופן, גלילה) לא נפתחים תפריטים - מדלגים על החיפוש
+    // אחרי תפריט חדש, שמכביד על הטלוויזיה בזמן שהאתר מצייר מחדש את השיר
+    var inSong = a.closest && a.closest('.song-page') &&
+      !/▾|פלייליסט/.test(a.textContent || '');
+    if (!inSong) focusNewPanel();
     var r = a.getBoundingClientRect();
     a.click();
     // האתר מצייר את הכפתור מחדש אחרי הלחיצה, והסימון "נופל". מחזירים אותו לאותו כפתור,
     // כדי שהלחיצה הבאה תעבוד מיד (לחיצה אחת = פעולה אחת).
-    [30, 120, 300].forEach(function (t) {
+    (inSong ? [0, 200] : [30, 120, 300]).forEach(function (t) {
       setTimeout(function () {
         var cur = document.activeElement;
         if (cur && cur !== document.body && cur !== document.documentElement && isVisible(cur)) return;
@@ -412,7 +417,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v8 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v9 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
@@ -480,7 +485,7 @@
     }
     if (!hasFocus) {
       var first = firstOnScreen();
-      if (first) focusEl(first); else if (dir === 'up' || dir === 'down') scrollPage(dir === 'down' ? innerHeight * 0.6 : -innerHeight * 0.6);
+      if (first) focusEl(first); else if (dir === 'up' || dir === 'down') scrollPage(dir === 'down' ? innerHeight * 0.7 : -innerHeight * 0.7);
       return;
     }
 
@@ -494,7 +499,7 @@
       if (!tooFar) { focusEl(next); return; }
     }
     if (dir === 'down' || dir === 'up') {
-      scrollPage(dir === 'down' ? innerHeight * 0.6 : -innerHeight * 0.6);
+      scrollPage(dir === 'down' ? innerHeight * 0.7 : -innerHeight * 0.7);
       // אחרי הגלילה: אם הכפתור המסומן יצא מהמסך, מסמנים כפתור שנראה עכשיו
       setTimeout(function () {
         var a = document.activeElement, r = a && a.getBoundingClientRect && a.getBoundingClientRect();

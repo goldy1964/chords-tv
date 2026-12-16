@@ -65,6 +65,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setTextFocus(boolean on) {
             textFocus = on;
+            // יצאנו מתיבת החיפוש (למשל לתוצאות): כבר לא במצב הקלדה
+            if (!on) editing = false;
             // הסימון רק עבר על תיבת החיפוש (בלי OK): לא נותנים למקלדת לקפוץ ולגנוב את החצים
             if (on && !editing) {
                 runOnUiThread(() -> {
@@ -264,7 +266,7 @@ public class MainActivity extends Activity {
             if (textFocus && editing && (isOk || "ArrowLeft".equals(navKey) || "ArrowRight".equals(navKey))) {
                 return super.dispatchKeyEvent(event);
             }
-            if (editing && !isOk) {
+            if (editing && (!isOk || !textFocus)) {
                 editing = false;
                 InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
                 if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
