@@ -10,7 +10,7 @@ const SLOW_MS = 500; // תגובה איטית יותר מזה נחשבת "איט
 export function summarize(rows, fromMs) {
   const s = {
     lines: 0, sessions: 0, devices: new Set(), versions: new Set(), chrome: new Set(),
-    keys: {}, screens: {}, slowSeen: new Set(), errors: {}, stuck: {}, slow: [], times: [], first: null, last: null,
+    keys: {}, screens: {}, slowSeen: new Set(), scroll: { n: 0, moved: 0, stalls: 0, ends: 0, bpm: {} }, errors: {}, stuck: {}, slow: [], times: [], first: null, last: null,
   };
   const inc = (o, k) => { o[k] = (o[k] || 0) + 1; };
   for (const row of rows) {
@@ -39,6 +39,15 @@ export function summarize(rows, fromMs) {
     if ((m = text.match(/^SLOW\s+(\d+)\s*(.*)/))) { if (!s.slowSeen.has(t + ':' + m[1])) { s.slowSeen.add(t + ':' + m[1]); s.slow.push({ ms: +m[1], what: m[2].slice(0, 80) }); } }
     else if (ms >= SLOW_MS && !s.slowSeen.has(t + ':' + ms) && s.slowSeen.add(t + ':' + ms)) s.slow.push({ ms, what: (key ? 'מקש ' + key : '') + (scr ? ' במסך ' + (SCREEN_HE[scr] || scr) : '') });
     if ((m = text.match(/^ERR\s+(.*)/) || text.match(/\berror:\s*([^|]+)/))) inc(s.errors, m[1].trim().slice(0, 120));
+    // גלילה אוטומטית: SCROLL y=<px> moved=<px> bpm=<n> max=<px> (נשלח כל 3 שניות כשהגלילה רצה)
+    if ((m = text.match(/^SCROLL\b.*?\by=(-?\d+).*?\bmoved=(-?\d+)/))) {
+      const bpm = (text.match(/\bbpm=(\d+)/) || [])[1], max = +((text.match(/\bmax=(\d+)/) || [])[1] || NaN);
+      s.scroll.n++; s.scroll.moved += Math.abs(+m[2]);
+      const atEnd = max >= 0 && +m[1] >= max - 5;
+      if (+m[2] === 0 && !atEnd) s.scroll.stalls++;
+      if (atEnd) s.scroll.ends++;
+      if (bpm) inc(s.scroll.bpm, bpm);
+    }
     if (/^STUCK\b/.test(text)) inc(s.stuck, ((text.match(/^STUCK\s+(\S+)/) || [])[1] || '?') + (scr ? ' במסך ' + (SCREEN_HE[scr] || scr) : ''));
   }
   const times = s.times.slice().sort((a, b) => a - b);
@@ -55,6 +64,7 @@ export function summarize(rows, fromMs) {
     screens: top(s.screens, 6),
     errors: top(s.errors, 5), errorCount: Object.values(s.errors).reduce((a, b) => a + b, 0),
     stuck: top(s.stuck, 5), stuckCount: Object.values(s.stuck).reduce((a, b) => a + b, 0),
+    scroll: { samples: s.scroll.n, minutes: Math.round(s.scroll.n * 3 / 6) / 10, moved: s.scroll.moved, stalls: s.scroll.stalls, ends: s.scroll.ends, bpm: top(s.scroll.bpm, 4) },
     slowCount: s.slow.length,
     slowest: s.slow.sort((a, b) => b.ms - a.ms).slice(0, 3),
     avgMs: times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null,
@@ -97,14 +107,17 @@ export function toMarkdown(r, hours, models = []) {
     ['מקשים נפוצים', list(r.topKeys)],
     ['זמן תגובה', r.avgMs == null ? 'לא נמדד' : 'ממוצע ' + r.avgMs + ' מ"ש, חציון ' + r.medianMs + ', הכי איטי ' + r.maxMs],
     ['תגובות איטיות (מעל 0.5 שנ\')', r.slowCount ? r.slowCount + ': ' + r.slowest.map((x) => x.ms + ' מ"ש ' + x.what).join('; ') : 'אין'],
+    ['גלילה אוטומטית', !r.scroll.samples ? 'לא הופעלה' : 'פעלה כ-' + r.scroll.minutes + ' דקות, זזה ' + r.scroll.moved + ' פיקסלים' +
+      (r.scroll.bpm.length ? ', מהירויות (bpm): ' + list(r.scroll.bpm) : '') +
+      ', נעצרה באמצע ' + r.scroll.stalls + ' פעמים' + (r.scroll.ends ? ', הגיעה לסוף השיר ' + r.scroll.ends + ' פעמים' : '')],
     ['תקיעות (לחיצה בלי תזוזה)', r.stuckCount ? r.stuckCount + ': ' + list(r.stuck) : 'אין'],
     ['שגיאות', r.errorCount ? r.errorCount + ': ' + list(r.errors) : 'אין'],
   ];
   return '### אפליקציית האקורדים (טלוויזיה)\n\n| נושא | מה קרה |\n|---|---|\n' +
     rows.map(([a, b]) => '| ' + a + ' | ' + String(b).replace(/\|/g, '/') + ' |').join('\n') + '\n' +
-    (models.length ? '\n#### לפי דגם מכשיר\n\n| דגם | מכשירים | פתיחות | לחיצות | תגובה ממוצעת | איטיות | תקיעות | שגיאות |\n|---|---|---|---|---|---|---|---|\n' +
+    (models.length ? '\n#### לפי דגם מכשיר\n\n| דגם | מכשירים | פתיחות | לחיצות | תגובה ממוצעת | איטיות | תקיעות | עצירות גלילה | שגיאות |\n|---|---|---|---|---|---|---|---|---|\n' +
       models.map((m) => '| ' + m.model.replace(/\|/g, '/') + ' | ' + m.devices + ' | ' + m.sessions + ' | ' + m.keyPresses + ' | ' +
-        (m.avgMs == null ? '-' : m.avgMs + ' מ"ש') + ' | ' + m.slowCount + ' | ' + m.stuckCount + ' | ' +
+        (m.avgMs == null ? '-' : m.avgMs + ' מ"ש') + ' | ' + m.slowCount + ' | ' + m.stuckCount + ' | ' + (m.scroll.samples ? m.scroll.stalls : '-') + ' | ' +
         (m.errorCount ? m.errorCount + ' (' + m.errors.map(([k]) => k.replace(/\|/g, '/').slice(0, 50)).join('; ') + ')' : 0) + ' |').join('\n') + '\n' : '');
 }
 

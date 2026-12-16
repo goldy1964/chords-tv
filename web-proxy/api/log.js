@@ -31,7 +31,7 @@ export default async function handler(req, res) {
   if (JSON.stringify(body).length > MAX_BYTES) return res.status(413).send('too large');
   const now = new Date();
   const iso = now.toISOString().slice(0, 19) + 'Z';
-  const ver = clean(body.ver, 20), model = clean(body.model, 60).replace(/@/g, ' ');
+  const ver = clean(body.ver, 20), model = String(body.model || '').replace(/\s*\|\s*/g, ', ').replace(/[\r\n@]/g, ' ').trim().slice(0, 80);
   const dev = clean(body.dev, 40).replace(/@/g, '') + (model ? '@' + model : '');
   // צורת שורה במאגר: זמן|גרסה|מכשיר@דגם|טקסט
   const stored = lines.map((l) => iso + '|' + ver + '|' + dev + '|' + String(l).replace(/[\r\n]+/g, ' ').slice(0, 1000));
