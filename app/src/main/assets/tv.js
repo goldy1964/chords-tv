@@ -251,6 +251,9 @@
 
   function scrollPage(amount) {
     if (flipPage(amount > 0)) return;
+    // בזמן גלילה אוטומטית לא קופצים בדף - זה שובר את הגלילה של האתר
+    var bar = document.querySelector('.pills-bottom');
+    if (bar && /עצור/.test(bar.textContent || '')) return;
     // גלילת האזור הנגלל הגדול ביותר (לרוב הדף עצמו)
     var target = document.scrollingElement || document.documentElement;
     var el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
@@ -492,7 +495,7 @@
   }
   if (!window.__chordsTvStarted) {
     window.__chordsTvStarted = true;
-    autoLog('START tv.js v15 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+    autoLog('START tv.js v16 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
       ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
@@ -522,7 +525,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v15 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v16 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
