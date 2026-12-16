@@ -99,7 +99,11 @@
   var SKIP = '.chord-tap';
   function candidates() {
     return Array.prototype.filter.call(document.querySelectorAll(SELECTOR), function (el) {
-      return !el.matches(SKIP) && isVisible(el);
+      if (el.matches(SKIP)) return false;
+      // רקע כהה שמכסה את כל המסך מאחורי תפריט פתוח - לא כפתור
+      var r = el.getBoundingClientRect();
+      if (r.width > innerWidth * 0.8 && r.height > innerHeight * 0.8 && el.getAttribute('data-tv-made')) return false;
+      return isVisible(el);
     });
   }
 
