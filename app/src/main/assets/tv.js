@@ -329,8 +329,12 @@
   window.__chordsTvMarkEditing = function () { editing = true; root.classList.add('tv-editing'); };
   window.__chordsTvStartEdit = function () { if (isText(document.activeElement)) setEditing(true); };
   // מודיעים לאפליקציה מתי הסימון על תיבת טקסט, כדי שתעביר אלינו את החצים למעלה/למטה
+  var lastOkAt = 0;
   function reportTextFocus() {
-    try { if (window.ChordsTvApp) window.ChordsTvApp.setTextFocus(isText(document.activeElement)); } catch (err) { }
+    var a = document.activeElement;
+    try { if (window.ChordsTvApp) window.ChordsTvApp.setTextFocus(isText(a)); } catch (err) { }
+    // לחצו OK על כפתור שמעביר לתיבת החיפוש (למשל "חיפוש" בתפריט הצדדי) - פותחים מיד את המקלדת
+    if (isText(a) && !editing && Date.now() - lastOkAt < 1500) setEditing(true);
   }
   document.addEventListener('focusin', reportTextFocus, true);
   document.addEventListener('focusout', function () { setTimeout(reportTextFocus, 0); }, true);
@@ -381,6 +385,7 @@
     if (!ok) { var f = (lastRect && nearestTo(lastRect)) || firstOnScreen(); if (f) focusEl(f); return; }
     if (isText(a)) { if (!editing) setEditing(true); return; }
     if (a.tagName === 'SELECT') return;
+    lastOkAt = Date.now();
     // בתוך מסך השיר (טורים, טרנספוז, גופן, גלילה) לא נפתחים תפריטים - מדלגים על החיפוש
     // אחרי תפריט חדש, שמכביד על הטלוויזיה בזמן שהאתר מצייר מחדש את השיר
     var inSong = a.closest && a.closest('.song-page') &&
@@ -388,6 +393,17 @@
     if (!inSong) focusNewPanel();
     var r = a.getBoundingClientRect();
     a.click();
+    // מהירות הגלילה האוטומטית: באתר כל לחיצה משנה רק 2 פעימות לדקה - לא מורגש.
+    // בשלט, לחיצה אחת על "האץ"/"האט" = 5 לחיצות (10 פעימות), כדי שהשינוי ייראה מיד.
+    var lbl = (a.getAttribute('aria-label') || a.textContent || '').trim();
+    if (lbl === 'האץ' || lbl === 'האט') {
+      for (var k = 1; k < 5; k++) setTimeout(function () {
+        var same = [].slice.call(document.querySelectorAll('button')).filter(function (b) {
+          return (b.getAttribute('aria-label') || b.textContent || '').trim() === lbl;
+        })[0];
+        if (same) same.click();
+      }, k * 25);
+    }
     // האתר מצייר את הכפתור מחדש אחרי הלחיצה, והסימון "נופל". מחזירים אותו לאותו כפתור,
     // כדי שהלחיצה הבאה תעבוד מיד (לחיצה אחת = פעולה אחת).
     (inSong ? [0, 200] : [30, 120, 300]).forEach(function (t) {
@@ -453,7 +469,7 @@
   }
   if (!window.__chordsTvStarted) {
     window.__chordsTvStarted = true;
-    autoLog('START tv.js v11 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+    autoLog('START tv.js v13 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
       ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
@@ -483,7 +499,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v11 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v13 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
