@@ -112,9 +112,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
-        if (isTv()) {
-            s.setTextZoom(115);                // טקסט קצת יותר גדול לצפייה מהספה
-        }
+        // (בלי הגדלת טקסט: היא גרמה לאתר לצאת מגבולות המסך בטלוויזיה. יש באתר כפתורי A+ / A-)
 
         // החיפוש: בקשות לשרת המתווך נעשות ישירות מהמכשיר (ראו ProxyBypass)
         if (android.os.Build.VERSION.SDK_INT >= 24) {

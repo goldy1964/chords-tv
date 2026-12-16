@@ -45,6 +45,9 @@
   }
 
   function looksClickable(el) {
+    // מיכל גדול (חצי מסך ומעלה) הוא לא "כפתור", גם אם יש עליו לחיצה
+    var br = el.getBoundingClientRect();
+    if (br.width * br.height > innerWidth * innerHeight * 0.4) return false;
     if (el.getAttribute('role') === 'button' || el.getAttribute('role') === 'link' ||
         el.getAttribute('role') === 'option' || el.getAttribute('role') === 'tab' || el.hasAttribute('onclick')) return true;
     if (hasReactClick(el)) return true;
@@ -81,16 +84,19 @@
     var r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
     // מחוץ למסך לצדדים (למשל תפריט צדדי סגור שמוסתר מימין) - לא נחשב
-    var inX = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
-    if (inX < r.width / 2) return false;
+    var vl = Math.max(r.left, 0), vr = Math.min(r.right, innerWidth);
+    var vt = Math.max(r.top, 0), vb = Math.min(r.bottom, innerHeight);
+    var inX = vr - vl;
+    if (inX < Math.min(r.width / 2, 60)) return false;
     if (el.closest('[aria-hidden="true"],[inert]')) return false;
     var cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false;
-    // מוסתר מאחורי משהו אחר (למשל מאחורי תפריט פתוח)?
-    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    if (cx >= 0 && cy >= 0 && cx <= innerWidth && cy <= innerHeight) {
+    // מוסתר מאחורי משהו אחר, או לא "מקבל לחיצות" (למשל תפריט סגור)?
+    // בודקים את מרכז החלק הגלוי: מה שנמצא שם חייב להיות הכפתור עצמו או חלק ממנו.
+    if (vb > vt) {
+      var cx = (vl + vr) / 2, cy = (vt + vb) / 2;
       var top = document.elementFromPoint(cx, cy);
-      if (top && top !== el && !el.contains(top) && !top.contains(el)) return false;
+      if (!top || (top !== el && !el.contains(top))) return false;
     }
     return true;
   }
@@ -346,7 +352,7 @@
         ' "' + ((a.getAttribute('aria-label') || a.textContent || a.value || '') + '').trim().slice(0, 20) + '" @' + Math.round(r.left) + ',' + Math.round(r.top);
     }
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
-    dbg.textContent = 'tv.js v2 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight +
+    dbg.textContent = 'tv.js v3 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '');
   }
