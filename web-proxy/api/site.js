@@ -24,7 +24,11 @@ export default async function handler(req, res) {
     if (/javascript|html|json|text/.test(type)) {
       let body = await r.text();
       body = body.split(OLD_PROXY).join(NEW_PROXY);
-      if (/html/.test(type)) body = body.replace('</head>', LIVE_SEARCH + '</head>');
+      if (/html/.test(type)) {
+        body = body.replace('</head>', LIVE_SEARCH + '</head>');
+        // כתובת חדשה לקובץ הקוד של האתר, כדי שמכשירים ששמרו את הגרסה הישנה (האיטית) יטענו את המתוקנת
+        body = body.replace(/(src="\/assets\/[^"]+\.js)"/, '$1?fit=2"');
+      }
       // האצת חלוקה לטורים בסטרימרים חלשים: האתר מחפש גודל גופן מתאים בצעדים של חצי נקודה
       // (עד ~50 מדידות של כל השיר - 7-9 שניות בטלוויזיה). מחליפים בחיפוש בינארי (~6 מדידות), אותה תוצאה.
       if (/javascript/.test(type)) body = body.split(FIT_SLOW).join(FIT_FAST);
