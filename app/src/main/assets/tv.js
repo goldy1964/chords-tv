@@ -338,17 +338,40 @@
   // ---------- הכניסה הראשית מהאפליקציה ----------
   // האפליקציה תופסת כל חץ ו-OK בשלט ושולחת לכאן: 'ArrowUp' / 'ArrowDown' / 'ArrowLeft' / 'ArrowRight' / 'Enter'
   var lastErr = '';
-  window.addEventListener('error', function (e) { lastErr = (e && e.message) || String(e); }, true);
-  window.__chordsTvNav = function (key) {
+  window.addEventListener('error', function (e) {
+    lastErr = (e && e.message) || String(e);
+    autoLog('ERR ' + String(lastErr).slice(0, 200));
+  }, true);
+  function screenName() {
+    return document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
+      document.querySelector('.pl-view') ? 'playlists' : 'home';
+  }
+  function focusName() {
+    var a = document.activeElement;
+    if (!a || a === document.body) return 'none';
+    return a.tagName.toLowerCase() + ' "' + ((a.getAttribute('aria-label') || a.textContent || '') + '').trim().slice(0, 18) + '"';
+  }
+  // key = המקש, wait = כמה זמן (באלפיות שנייה) הלחיצה חיכתה באפליקציה לפני שהגיעה לכאן
+  window.__chordsTvNav = function (key, wait) {
     root.classList.add('tv-keys');
+    var t0 = performance.now(), before = document.activeElement, y0 = scrollY;
     try {
       if (key === 'Enter') pressOk();
       else {
         if (editing) setEditing(false);
         window.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
       }
-    } catch (err) { lastErr = String(err && err.message || err); }
+    } catch (err) { lastErr = String(err && err.message || err); autoLog('ERR ' + lastErr.slice(0, 200)); }
     showDebug(key);
+    // רישום אוטומטי (קל): כמה זמן עבר עד שהמסך התעדכן, ואם הסימון זז
+    requestAnimationFrame(function () {
+      var ms = Math.round(performance.now() - t0 + (wait || 0));
+      var sc = screenName();
+      autoLog('KEY ' + key + ' screen=' + sc + ' ms=' + ms + ' wait=' + (wait || 0) + ' focus=' + focusName());
+      if (ms > 500) autoLog('SLOW ' + ms + ' ' + key + ' on ' + sc);
+      if (key !== 'Enter' && document.activeElement === before && Math.abs(scrollY - y0) < 2 &&
+          !document.querySelector('.page-view')) autoLog('STUCK ' + key + ' screen=' + sc);
+    });
   };
 
   // OK בשלט: לחיצה אחת על הכפתור המסומן
@@ -398,22 +421,40 @@
   // ---------- שליחת האבחון לאתר (במקום לצלם את המסך) ----------
   // כשמסך האבחון דלוק, כל לחיצה נרשמת ונשלחת כל 2 שניות ל-/api/log באתר ב-Vercel.
   // נשלחים רק שמות מקשים, שמות כפתורים, גדלים ושגיאות - בלי מידע אישי.
+  // דיווח אוטומטי: תמיד פועל (בלי ללחוץ 0), נאסף בזיכרון ונשלח פעם ב-5 שניות במנה אחת,
+  // כדי לא להכביד על סטרימר חלש. אפשר לכבות: localStorage.tvlog = 'off'.
   var logBuf = [], logTimer = null, logSeq = 0;
-  function logLine(text) {
-    if (!dbgOn) return;
+  var autoOn = true;
+  try { autoOn = localStorage.getItem('tvlog') !== 'off'; } catch (err) { }
+  var devId = 'x';
+  try {
+    devId = localStorage.getItem('tvdev');
+    if (!devId) { devId = Math.random().toString(36).slice(2, 8); localStorage.setItem('tvdev', devId); }
+  } catch (err) { }
+  var appVer = '?';
+  try { if (window.ChordsTvApp && window.ChordsTvApp.version) appVer = 'v' + window.ChordsTvApp.version(); } catch (err) { }
+  function pushLine(text) {
     logSeq++;
     logBuf.push(new Date().toISOString().slice(11, 23) + ' #' + logSeq + ' ' + text);
-    if (!logTimer) logTimer = setTimeout(flushLog, 2000);
+    if (logBuf.length > 300) logBuf.splice(0, logBuf.length - 300);
+    if (!logTimer) logTimer = setTimeout(flushLog, 5000);
   }
+  function autoLog(text) { if (autoOn || dbgOn) pushLine(text); }
+  function logLine(text) { if (dbgOn) pushLine(text); }
   function flushLog() {
     logTimer = null;
     if (!logBuf.length) return;
     var lines = logBuf.splice(0, 60);
     try {
       fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lines: lines }), keepalive: true }).catch(function () { });
+        body: JSON.stringify({ ver: appVer, dev: devId, lines: lines }), keepalive: true }).catch(function () { });
     } catch (err) { }
-    if (logBuf.length) logTimer = setTimeout(flushLog, 500);
+    if (logBuf.length) logTimer = setTimeout(flushLog, 1000);
+  }
+  if (!window.__chordsTvStarted) {
+    window.__chordsTvStarted = true;
+    autoLog('START tv.js v11 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+      ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
 
@@ -442,7 +483,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v10 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v11 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');

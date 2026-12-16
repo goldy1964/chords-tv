@@ -63,6 +63,11 @@ public class MainActivity extends Activity {
     /** גשר קטן שדרכו tv.js מבקש לפתוח או לסגור את המקלדת. */
     private class Bridge {
         @JavascriptInterface
+        public String version() {
+            return versionName();
+        }
+
+        @JavascriptInterface
         public void exit() {
             runOnUiThread(MainActivity.this::exitApp);
         }
@@ -278,7 +283,8 @@ public class MainActivity extends Activity {
             if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
             routedDown = code;
             web.evaluateJavascript("if(!window.__chordsTv){" + tvScript + "\n}"
-                    + "window.__chordsTvNav && window.__chordsTvNav('" + navKey + "')", null);
+                    + "window.__chordsTvNav && window.__chordsTvNav('" + navKey + "', "
+                    + (SystemClock.uptimeMillis() - event.getEventTime()) + ")", null);
             return true;
         }
 
