@@ -19,7 +19,7 @@
     'border-radius:10px;}' +
     'html.tv-keys input:focus{outline-offset:0 !important;}' +
     'html.tv-keys *{scroll-margin-top:90px;scroll-margin-bottom:50px;}' +
-    'html.tv-editing :focus{outline-color:#4fc3f7 !important;box-shadow:0 0 0 8px rgba(79,195,247,.3) !important;}';
+    'html.tv-editing :focus{outline-color:#4fc3f7 !important;}';
   (document.head || document.documentElement).appendChild(style);
 
   var root = document.documentElement;
@@ -57,9 +57,16 @@
   }
 
   function makeClickablesFocusable() {
-    var all = document.body ? document.body.getElementsByTagName('*') : [];
-    for (var i = 0; i < all.length; i++) {
-      var el = all[i];
+    if (!document.body) return;
+    // סורקים את הדף בלי להיכנס לתוך מילות השיר והאקורדים (אלפי רכיבים) - חוסך עבודה לסטרימר חלש
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: function (n) {
+        var c = n.classList;
+        return c && (c.contains('song-body') || c.contains('tv-debug')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var el;
+    while ((el = walker.nextNode())) {
       if (el.getAttribute('data-tv-made')) continue;
       if (el.matches(NATIVE) || el.closest('a[href],button,.song-body')) continue;
       // רכיב שכבר נבדק ולא היה לחיץ - נבדוק שוב רק אם השתנה (React מוסיף לחיצות אחרי הטעינה)
@@ -74,9 +81,27 @@
   var pending = null;
   new MutationObserver(function () {
     if (pending) return;
-    pending = setTimeout(function () { pending = null; makeClickablesFocusable(); }, 250);
+    pending = setTimeout(function () { pending = null; makeClickablesFocusable(); addExitItem(); }, 400);
   }).observe(document.documentElement, { childList: true, subtree: true });
   makeClickablesFocusable();
+
+  // ---------- כפתור "יציאה מהאפליקציה" בתחתית התפריט הצדדי ----------
+  function addExitItem() {
+    if (!window.ChordsTvApp || !window.ChordsTvApp.exit) return;
+    var panel = document.querySelector('.menu-panel');
+    if (!panel || panel.querySelector('.tv-exit')) return;
+    var items = panel.querySelectorAll('.menu-item');
+    var last = items[items.length - 1];
+    if (!last) return;
+    var b = document.createElement('button');
+    b.className = last.className + ' tv-exit';
+    b.type = 'button';
+    b.textContent = '🚪 יציאה מהאפליקציה';
+    b.style.cssText = 'display:block;width:100%;text-align:right;font-weight:bold;';
+    b.addEventListener('click', function () { window.ChordsTvApp.exit(); });
+    last.parentNode.insertBefore(b, last.nextSibling);
+  }
+  addExitItem();
 
   // ---------- 3. ניווט בחיצים לפי מיקום על המסך ----------
   var SELECTOR = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
@@ -197,7 +222,7 @@
 
   function focusEl(el) {
     el.focus({ preventScroll: true });
-    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
   }
 
   // תצוגת טורים (2-4): השיר מחולק לעמודים לרוחב, ולכן "גלילה" = מעבר לעמוד הבא / הקודם
@@ -417,7 +442,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v9 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v10 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');

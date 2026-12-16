@@ -63,6 +63,11 @@ public class MainActivity extends Activity {
     /** גשר קטן שדרכו tv.js מבקש לפתוח או לסגור את המקלדת. */
     private class Bridge {
         @JavascriptInterface
+        public void exit() {
+            runOnUiThread(MainActivity.this::exitApp);
+        }
+
+        @JavascriptInterface
         public void setTextFocus(boolean on) {
             textFocus = on;
             // יצאנו מתיבת החיפוש (למשל לתוצאות): כבר לא במצב הקלדה
@@ -266,11 +271,11 @@ public class MainActivity extends Activity {
             if (textFocus && editing && (isOk || "ArrowLeft".equals(navKey) || "ArrowRight".equals(navKey))) {
                 return super.dispatchKeyEvent(event);
             }
-            if (editing && (!isOk || !textFocus)) {
-                editing = false;
-                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
-            }
+            // כל לחיצה שעוברת לניווט סוגרת את המקלדת שעל המסך, אם היא פתוחה.
+            // (בדיווח מהטלוויזיה ראינו שהמקלדת נשארה פתוחה ומכסה חצי מסך - ולכן כפתורים "לא הגיבו")
+            editing = false;
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
             routedDown = code;
             web.evaluateJavascript("if(!window.__chordsTv){" + tvScript + "\n}"
                     + "window.__chordsTvNav && window.__chordsTvNav('" + navKey + "')", null);
