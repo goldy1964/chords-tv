@@ -12,7 +12,10 @@ import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.view.WindowManager;
 import android.webkit.WebResourceError;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -105,7 +108,23 @@ public class MainActivity extends Activity {
             s.setTextZoom(115);                // טקסט קצת יותר גדול לצפייה מהספה
         }
 
+        // החיפוש: בקשות לשרת המתווך נעשות ישירות מהמכשיר (ראו ProxyBypass)
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebResourceRequest r) {
+                    return ProxyBypass.intercept(r);
+                }
+            });
+        }
+
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                WebResourceResponse x = ProxyBypass.intercept(r);
+                return x != null ? x : super.shouldInterceptRequest(v, r);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
