@@ -74,9 +74,27 @@
   var pending = null;
   new MutationObserver(function () {
     if (pending) return;
-    pending = setTimeout(function () { pending = null; makeClickablesFocusable(); }, 250);
+    pending = setTimeout(function () { pending = null; makeClickablesFocusable(); addExitItem(); }, 250);
   }).observe(document.documentElement, { childList: true, subtree: true });
   makeClickablesFocusable();
+
+  // ---------- כפתור "יציאה מהאפליקציה" בתחתית התפריט הצדדי ----------
+  function addExitItem() {
+    if (!window.ChordsTvApp || !window.ChordsTvApp.exit) return;
+    var panel = document.querySelector('.menu-panel');
+    if (!panel || panel.querySelector('.tv-exit')) return;
+    var items = panel.querySelectorAll('.menu-item');
+    var last = items[items.length - 1];
+    if (!last) return;
+    var b = document.createElement('button');
+    b.className = last.className + ' tv-exit';
+    b.type = 'button';
+    b.textContent = '🚪 יציאה מהאפליקציה';
+    b.style.cssText = 'display:block;width:100%;text-align:right;font-weight:bold;';
+    b.addEventListener('click', function () { window.ChordsTvApp.exit(); });
+    last.parentNode.insertBefore(b, last.nextSibling);
+  }
+  addExitItem();
 
   // ---------- 3. ניווט בחיצים לפי מיקום על המסך ----------
   var SELECTOR = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
@@ -417,7 +435,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v9 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v10 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
