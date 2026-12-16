@@ -135,8 +135,15 @@
       // רקע כהה שמכסה את כל המסך מאחורי תפריט פתוח - לא כפתור
       var r = el.getBoundingClientRect();
       if (r.width > innerWidth * 0.8 && r.height > innerHeight * 0.8 && el.getAttribute('data-tv-made')) return false;
+      // מיכל ענק (למשל כל הדף) הוא לא כפתור - אחרת מופיעה מסגרת צהובה סביב כל המסך
+      if (isBig(el)) return false;
       return isVisible(el);
     });
+  }
+
+  function isBig(el) {
+    var r = el.getBoundingClientRect();
+    return r.width * r.height > innerWidth * innerHeight * 0.45;
   }
 
   function center(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
@@ -244,6 +251,9 @@
 
   function scrollPage(amount) {
     if (flipPage(amount > 0)) return;
+    // בזמן גלילה אוטומטית לא קופצים בדף - זה שובר את הגלילה של האתר
+    var bar = document.querySelector('.pills-bottom');
+    if (bar && /עצור/.test(bar.textContent || '')) return;
     // גלילת האזור הנגלל הגדול ביותר (לרוב הדף עצמו)
     var target = document.scrollingElement || document.documentElement;
     var el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
@@ -337,6 +347,15 @@
     if (isText(a) && !editing && Date.now() - lastOkAt < 1500) setEditing(true);
   }
   document.addEventListener('focusin', reportTextFocus, true);
+  document.addEventListener('focusin', function (e) {
+    var el = e.target;
+    if (!root.classList.contains('tv-keys') || !el || !el.getBoundingClientRect || isText(el) || !isBig(el)) return;
+    setTimeout(function () {
+      if (document.activeElement !== el) return;
+      var f = firstOnScreen();
+      if (f && f !== el) f.focus({ preventScroll: true }); else el.blur();
+    }, 0);
+  }, true);
   document.addEventListener('focusout', function () { setTimeout(reportTextFocus, 0); }, true);
   reportTextFocus();
   // ---------- הכניסה הראשית מהאפליקציה ----------
@@ -381,7 +400,7 @@
   // OK בשלט: לחיצה אחת על הכפתור המסומן
   function pressOk() {
     var a = document.activeElement;
-    var ok = a && a !== document.body && a.matches && a.matches(SELECTOR) && isVisible(a);
+    var ok = a && a !== document.body && a.matches && a.matches(SELECTOR) && isVisible(a) && !isBig(a);
     if (!ok) { var f = (lastRect && nearestTo(lastRect)) || firstOnScreen(); if (f) focusEl(f); return; }
     if (isText(a)) { if (!editing) setEditing(true); return; }
     if (a.tagName === 'SELECT') return;
@@ -416,11 +435,11 @@
     (inSong ? [0, 200] : [30, 120, 300]).forEach(function (t) {
       setTimeout(function () {
         var cur = document.activeElement;
-        if (cur && cur !== document.body && cur !== document.documentElement && isVisible(cur)) return;
+        if (cur && cur !== document.body && cur !== document.documentElement && isVisible(cur) && !isBig(cur)) return;
         var best = null;
         var near = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         if (near && near.closest) best = near.closest(SELECTOR);
-        if (!best || !isVisible(best)) best = nearestTo({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+        if (!best || !isVisible(best) || isBig(best)) best = nearestTo({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
         if (best) best.focus({ preventScroll: true });
       }, t);
     });
@@ -476,7 +495,7 @@
   }
   if (!window.__chordsTvStarted) {
     window.__chordsTvStarted = true;
-    autoLog('START tv.js v14 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+    autoLog('START tv.js v16 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
       ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
@@ -506,7 +525,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v14 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v16 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
