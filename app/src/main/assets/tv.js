@@ -140,6 +140,8 @@
           } else {
             if (dir === 'right' && p.x <= c.x + 4) continue;
             if (dir === 'left' && p.x >= c.x - 4) continue;
+            // ימינה/שמאלה נשארים באותה שורה - לא קופצים לשורה אחרת במסך
+            if (Math.abs(p.y - c.y) > Math.max(r.height, cr.height)) continue;
           }
           main = dir === 'right' ? r.left - cr.right : cr.left - r.right;
           overlap = Math.min(r.bottom, cr.bottom) - Math.max(r.top, cr.top);
