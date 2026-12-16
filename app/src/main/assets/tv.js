@@ -277,6 +277,18 @@
     try { if (window.ChordsTvApp) window.ChordsTvApp.setEditing(v); } catch (err) { }
   }
   window.__chordsTvIsEditing = function () { return editing; };
+  // מודיעים לאפליקציה מתי הסימון על תיבת טקסט, כדי שתעביר אלינו את החצים למעלה/למטה
+  function reportTextFocus() {
+    try { if (window.ChordsTvApp) window.ChordsTvApp.setTextFocus(isText(document.activeElement)); } catch (err) { }
+  }
+  document.addEventListener('focusin', reportTextFocus, true);
+  document.addEventListener('focusout', function () { setTimeout(reportTextFocus, 0); }, true);
+  reportTextFocus();
+  // האפליקציה שולחת לכאן חץ שהיא תפסה (ArrowDown / ArrowUp)
+  window.__chordsTvNav = function (key) {
+    if (editing) setEditing(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
+  };
   window.__chordsTvEndEdit = function () { if (editing) setEditing(false); return true; };
   document.addEventListener('focusout', function (e) { if (editing && isText(e.target)) setEditing(false); }, true);
   // במגע (טלפון) לחיצה על התיבה נכנסת ישר להקלדה

@@ -39,6 +39,8 @@ public class MainActivity extends Activity {
     private boolean showingError = false;
     // האם המשתמש נמצא עכשיו ב"מצב הקלדה" בתיבת החיפוש (מתעדכן מתוך tv.js)
     private volatile boolean editing = false;
+    // האם הסימון נמצא עכשיו על תיבת טקסט (תיבת החיפוש) - מתעדכן מתוך tv.js
+    private volatile boolean textFocus = false;
 
     /** "חלון הדפדפן" שלנו: תופס את כפתור "חזור" עוד לפני שהמקלדת על המסך בולעת אותו. */
     private class TvWebView extends WebView {
@@ -58,6 +60,11 @@ public class MainActivity extends Activity {
 
     /** גשר קטן שדרכו tv.js מבקש לפתוח או לסגור את המקלדת. */
     private class Bridge {
+        @JavascriptInterface
+        public void setTextFocus(boolean on) {
+            textFocus = on;
+        }
+
         @JavascriptInterface
         public void setEditing(boolean on) {
             editing = on;
@@ -197,6 +204,7 @@ public class MainActivity extends Activity {
         if (event.getAction() != KeyEvent.ACTION_DOWN) {
             int c = event.getKeyCode();
             if (c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_ESCAPE) return true;
+            if (textFocus && (c == KeyEvent.KEYCODE_DPAD_DOWN || c == KeyEvent.KEYCODE_DPAD_UP)) return true;
             return super.dispatchKeyEvent(event);
         }
         int code = event.getKeyCode();
@@ -209,6 +217,20 @@ public class MainActivity extends Activity {
 
         if (showingError && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
             retry();
+            return true;
+        }
+
+        // חץ למעלה/למטה כשהסימון על תיבת החיפוש: בטלוויזיה תיבת הטקסט "בולעת" את החצים,
+        // אז מעבירים אותם ישירות לקוד הניווט (tv.js), שמעביר את הסימון לתוצאות.
+        // (אם המקלדת שעל המסך פתוחה והשתמשה בחץ - הוא בכלל לא מגיע לכאן.)
+        if (textFocus && (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP)) {
+            if (editing) {
+                editing = false;
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+            }
+            String key = code == KeyEvent.KEYCODE_DPAD_DOWN ? "ArrowDown" : "ArrowUp";
+            web.evaluateJavascript("window.__chordsTvNav && window.__chordsTvNav('" + key + "')", null);
             return true;
         }
 
@@ -248,7 +270,7 @@ public class MainActivity extends Activity {
                 exitApp();
             } else {
                 lastBackPress = now;
-                Toast.makeText(this, R.string.exit_hint, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.exit_hint) + " (גרסה " + versionName() + ")", Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -291,6 +313,14 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         web.destroy();
         super.onDestroy();
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
     }
 
     private String readAsset(String name) {
