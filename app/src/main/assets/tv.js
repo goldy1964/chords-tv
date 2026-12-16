@@ -15,8 +15,8 @@
   // ---------- 1. עיצוב הסימון ----------
   var style = document.createElement('style');
   style.textContent =
-    'html.tv-keys :focus{outline:4px solid #ffb340 !important;outline-offset:-4px !important;' +
-    'box-shadow:inset 0 0 0 100vmax rgba(255,179,64,.22) !important;border-radius:10px;}' +
+    'html.tv-keys :focus{outline:4px solid #ffb340 !important;outline-offset:-3px !important;' +
+    'border-radius:10px;}' +
     'html.tv-keys input:focus{outline-offset:0 !important;}' +
     'html.tv-keys *{scroll-margin-top:90px;scroll-margin-bottom:50px;}' +
     'html.tv-editing :focus{outline-color:#4fc3f7 !important;box-shadow:0 0 0 8px rgba(79,195,247,.3) !important;}';
@@ -292,25 +292,15 @@
     return /^(text|search|email|url|number|password|tel|)$/.test((el.getAttribute('type') || '').toLowerCase());
   }
   // המקלדת שעל המסך נפתחת רק ב"מצב הקלדה" (אחרי OK), ולא כשהסימון רק עובר על התיבה
-  var refocusing = false;
-  function guardKeyboard(el) {
-    if (!isText(el)) return;
-    if (editing) el.removeAttribute('inputmode');
-    else el.setAttribute('inputmode', 'none');
-  }
-  document.addEventListener('focusin', function (e) { guardKeyboard(e.target); }, true);
   function setEditing(v) {
     editing = v;
     root.classList.toggle('tv-editing', v);
     var a = document.activeElement;
-    if (isText(a)) {
-      guardKeyboard(a);
-      // כדי שהמקלדת תיפתח אחרי הסרת החסימה - יוצאים ונכנסים שוב לתיבה
-      if (v) { refocusing = true; a.blur(); a.focus({ preventScroll: true }); refocusing = false; }
-    }
+    if (isText(a)) a.removeAttribute('inputmode');
     try { if (window.ChordsTvApp) window.ChordsTvApp.setEditing(v); } catch (err) { }
   }
   window.__chordsTvIsEditing = function () { return editing; };
+  window.__chordsTvMarkEditing = function () { editing = true; root.classList.add('tv-editing'); };
   window.__chordsTvStartEdit = function () { if (isText(document.activeElement)) setEditing(true); };
   // מודיעים לאפליקציה מתי הסימון על תיבת טקסט, כדי שתעביר אלינו את החצים למעלה/למטה
   function reportTextFocus() {
@@ -422,7 +412,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v7 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v8 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
@@ -433,7 +423,7 @@
       (lastErr ? '\nerror: ' + lastErr : '');
   }
   window.__chordsTvEndEdit = function () { if (editing) setEditing(false); return true; };
-  document.addEventListener('focusout', function (e) { if (editing && !refocusing && isText(e.target)) setEditing(false); }, true);
+  document.addEventListener('focusout', function (e) { if (editing && isText(e.target)) setEditing(false); }, true);
   // במגע (טלפון) לחיצה על התיבה נכנסת ישר להקלדה
   document.addEventListener('pointerdown', function (e) { if (isText(e.target)) editing = true; }, true);
 

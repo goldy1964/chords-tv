@@ -65,6 +65,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setTextFocus(boolean on) {
             textFocus = on;
+            // הסימון רק עבר על תיבת החיפוש (בלי OK): לא נותנים למקלדת לקפוץ ולגנוב את החצים
+            if (on && !editing) {
+                runOnUiThread(() -> {
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null && !editing) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+                });
+            }
         }
 
         @JavascriptInterface
@@ -249,14 +256,10 @@ public class MainActivity extends Activity {
             // לחיצות שנתקעו בתור בזמן שהאתר היה עסוק - זורקים, כדי שלא "יקפצו" כולן בבת אחת
             if (SystemClock.uptimeMillis() - event.getEventTime() > 600) return true;
             if (textFocus && isOk && !editing) {
+                // כמו בגרסה 114: הטלוויזיה עצמה פותחת את המקלדת, ואנחנו רק מסמנים "מצב הקלדה"
                 editing = true;
-                routedDown = code;
-                web.evaluateJavascript("window.__chordsTvStartEdit && window.__chordsTvStartEdit()", null);
-                web.postDelayed(() -> {
-                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                    if (imm != null) { web.requestFocus(); imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT); }
-                }, 200);
-                return true;
+                web.evaluateJavascript("window.__chordsTvMarkEditing && window.__chordsTvMarkEditing()", null);
+                return super.dispatchKeyEvent(event);
             }
             if (textFocus && editing && (isOk || "ArrowLeft".equals(navKey) || "ArrowRight".equals(navKey))) {
                 return super.dispatchKeyEvent(event);
