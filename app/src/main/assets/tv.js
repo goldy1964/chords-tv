@@ -277,6 +277,66 @@
     try { if (window.ChordsTvApp) window.ChordsTvApp.setEditing(v); } catch (err) { }
   }
   window.__chordsTvIsEditing = function () { return editing; };
+  // מודיעים לאפליקציה מתי הסימון על תיבת טקסט, כדי שתעביר אלינו את החצים למעלה/למטה
+  function reportTextFocus() {
+    try { if (window.ChordsTvApp) window.ChordsTvApp.setTextFocus(isText(document.activeElement)); } catch (err) { }
+  }
+  document.addEventListener('focusin', reportTextFocus, true);
+  document.addEventListener('focusout', function () { setTimeout(reportTextFocus, 0); }, true);
+  reportTextFocus();
+  // ---------- הכניסה הראשית מהאפליקציה ----------
+  // האפליקציה תופסת כל חץ ו-OK בשלט ושולחת לכאן: 'ArrowUp' / 'ArrowDown' / 'ArrowLeft' / 'ArrowRight' / 'Enter'
+  var lastErr = '';
+  window.addEventListener('error', function (e) { lastErr = (e && e.message) || String(e); }, true);
+  window.__chordsTvNav = function (key) {
+    root.classList.add('tv-keys');
+    try {
+      if (key === 'Enter') pressOk();
+      else {
+        if (editing) setEditing(false);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
+      }
+    } catch (err) { lastErr = String(err && err.message || err); }
+    showDebug(key);
+  };
+
+  // OK בשלט: לחיצה אחת על הכפתור המסומן
+  function pressOk() {
+    var a = document.activeElement;
+    var ok = a && a !== document.body && a.matches && a.matches(SELECTOR) && isVisible(a);
+    if (!ok) { var f = (lastRect && nearestTo(lastRect)) || firstOnScreen(); if (f) focusEl(f); return; }
+    if (isText(a)) { if (!editing) setEditing(true); return; }
+    if (a.tagName === 'SELECT') return;
+    focusNewPanel();
+    a.click();
+  }
+
+  // מסך אבחון: כפתור 0 בשלט מדליק/מכבה
+  var dbg = null, dbgOn = false;
+  window.__chordsTvDebug = function () {
+    dbgOn = !dbgOn;
+    if (!dbg) {
+      dbg = document.createElement('div');
+      dbg.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:2147483647;background:rgba(0,0,0,.85);color:#0f0;' +
+        'font:14px monospace;padding:8px 10px;border-radius:8px;max-width:60vw;direction:ltr;white-space:pre-wrap;pointer-events:none';
+      document.body.appendChild(dbg);
+    }
+    dbg.style.display = dbgOn ? 'block' : 'none';
+    showDebug('-');
+  };
+  function showDebug(key) {
+    if (!dbgOn || !dbg) return;
+    var a = document.activeElement, d = 'none';
+    if (a && a !== document.body) {
+      var r = a.getBoundingClientRect();
+      d = a.tagName.toLowerCase() + (a.className && typeof a.className === 'string' ? '.' + a.className.split(' ')[0] : '') +
+        ' "' + ((a.getAttribute('aria-label') || a.textContent || a.value || '') + '').trim().slice(0, 20) + '" @' + Math.round(r.left) + ',' + Math.round(r.top);
+    }
+    var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
+    dbg.textContent = 'tv.js v2 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight +
+      '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
+      (lastErr ? '\nerror: ' + lastErr : '');
+  }
   window.__chordsTvEndEdit = function () { if (editing) setEditing(false); return true; };
   document.addEventListener('focusout', function (e) { if (editing && isText(e.target)) setEditing(false); }, true);
   // במגע (טלפון) לחיצה על התיבה נכנסת ישר להקלדה
@@ -388,7 +448,12 @@
     var onHome = !document.querySelector('.song-page, .results-wrap, .pl-view');
     if (home && !onHome) {
       home.click(); window.scrollTo(0, 0);
-      setTimeout(function () { var f = firstOnScreen(); if (f) f.focus({ preventScroll: true }); }, 300);
+      // אחרי החזרה למסך הבית הסימון עומד על תיבת החיפוש (ולא קופץ לכפתור התפריט)
+      setTimeout(function () {
+        var q = document.querySelector('input[type=search]');
+        var f = (q && isVisible(q)) ? q : firstOnScreen();
+        if (f) f.focus({ preventScroll: true });
+      }, 300);
       return true;
     }
 
