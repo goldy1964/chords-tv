@@ -23,10 +23,14 @@ export default async function handler(req, res) {
       },
     });
     const body = await r.text();
+    // Ultimate Guitar מחזיר "לא נמצא" (404) כשאין תוצאות, והאתר מציג את זה כ"החיפוש נכשל".
+    // במקרה כזה מחזירים "הצלחה" עם רשימה ריקה.
+    let status = r.status;
+    if (status === 404 && /ultimate-guitar\.com$/i.test(u.hostname) && u.pathname === '/search.php') status = 200;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('x-final-url', r.url);
     res.setHeader('Cache-Control', 'public, s-maxage=600');
-    return res.status(r.status).send(body);
+    return res.status(status).send(body);
   } catch (e) {
     return res.status(502).send('fetch failed: ' + e.message);
   }
