@@ -212,6 +212,8 @@ public class MainActivity extends Activity {
         // כפתור "חזור" בשלט (וגם Esc במקלדת)
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
             if (event.getRepeatCount() == 0) handleBack();
+            // לחיצה ארוכה על "חזור" = יציאה מיידית מהאפליקציה, מכל מקום
+            else if (event.getRepeatCount() == 3) exitApp();
             return true;
         }
 
@@ -261,10 +263,8 @@ public class MainActivity extends Activity {
             if ("true".equals(result)) {
                 return;
             }
-            if (web.canGoBack()) {
-                web.goBack();
-                return;
-            }
+            // במסך הבית ואין מה לסגור: לא חוזרים ב"היסטוריה" של האתר (היא יכולה להיות ארוכה מאוד),
+            // אלא מציעים יציאה - ולחיצה נוספת יוצאת.
             long now = System.currentTimeMillis();
             if (now - lastBackPress < 2000) {
                 exitApp();

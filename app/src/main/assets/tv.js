@@ -400,7 +400,12 @@
     var onHome = !document.querySelector('.song-page, .results-wrap, .pl-view');
     if (home && !onHome) {
       home.click(); window.scrollTo(0, 0);
-      setTimeout(function () { var f = firstOnScreen(); if (f) f.focus({ preventScroll: true }); }, 300);
+      // אחרי החזרה למסך הבית הסימון עומד על תיבת החיפוש (ולא קופץ לכפתור התפריט)
+      setTimeout(function () {
+        var q = document.querySelector('input[type=search]');
+        var f = (q && isVisible(q)) ? q : firstOnScreen();
+        if (f) f.focus({ preventScroll: true });
+      }, 300);
       return true;
     }
 
