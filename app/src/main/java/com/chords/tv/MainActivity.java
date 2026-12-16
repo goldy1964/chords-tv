@@ -7,6 +7,8 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.webkit.WebChromeClient;
 import android.view.KeyEvent;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
@@ -126,6 +128,8 @@ public class MainActivity extends Activity {
             });
         }
 
+        // מאפשר חלונות אישור של האתר (למשל "למחוק את הפלייליסט?")
+        web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -206,7 +210,6 @@ public class MainActivity extends Activity {
             if (c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_ESCAPE) return true;
             // שחרור של מקש שהעברנו בעצמנו - לא שולחים לחלון הדפדפן
             if (c == routedDown) { routedDown = -1; return true; }
-            if (textFocus && (c == KeyEvent.KEYCODE_DPAD_CENTER || c == KeyEvent.KEYCODE_ENTER || c == KeyEvent.KEYCODE_NUMPAD_ENTER)) return super.dispatchKeyEvent(event);
             if (navKeyFor(c) != null && !(textFocus && editing)) return true;
             return super.dispatchKeyEvent(event);
         }
@@ -232,11 +235,21 @@ public class MainActivity extends Activity {
             boolean isOk = "Enter".equals(navKey);
             // בזמן הקלדה: ימינה/שמאלה מזיזים את הסמן בטקסט, ו-OK שולח את החיפוש - כרגיל
             // OK על תיבת החיפוש: הטלוויזיה עצמה פותחת את המקלדת שעל המסך
-            if (textFocus && isOk) {
+            // לחיצה ארוכה על OK שולחת "חזרות" - מתעלמים מהן, כדי שלחיצה אחת = פעולה אחת
+            if (isOk && event.getRepeatCount() > 0) return true;
+            // לחיצות שנתקעו בתור בזמן שהאתר היה עסוק - זורקים, כדי שלא "יקפצו" כולן בבת אחת
+            if (SystemClock.uptimeMillis() - event.getEventTime() > 600) return true;
+            if (textFocus && isOk && !editing) {
                 editing = true;
-                return super.dispatchKeyEvent(event);
+                routedDown = code;
+                web.evaluateJavascript("window.__chordsTvStartEdit && window.__chordsTvStartEdit()", null);
+                web.postDelayed(() -> {
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) { web.requestFocus(); imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT); }
+                }, 200);
+                return true;
             }
-            if (textFocus && editing && ("ArrowLeft".equals(navKey) || "ArrowRight".equals(navKey))) {
+            if (textFocus && editing && (isOk || "ArrowLeft".equals(navKey) || "ArrowRight".equals(navKey))) {
                 return super.dispatchKeyEvent(event);
             }
             if (editing && !isOk) {
