@@ -342,8 +342,36 @@
     }
     dbg.style.display = dbgOn ? 'block' : 'none';
     showDebug('-');
+    if (dbgOn) logLine('=== debug ON === ' + debugText('-').replace(/\n/g, ' | ') + ' | UA: ' + navigator.userAgent);
+    else { logBuf.push('=== debug OFF ==='); flushLog(); }
   };
+  // ---------- שליחת האבחון לאתר (במקום לצלם את המסך) ----------
+  // כשמסך האבחון דלוק, כל לחיצה נרשמת ונשלחת כל 2 שניות ל-/api/log באתר ב-Vercel.
+  // נשלחים רק שמות מקשים, שמות כפתורים, גדלים ושגיאות - בלי מידע אישי.
+  var logBuf = [], logTimer = null, logSeq = 0;
+  function logLine(text) {
+    if (!dbgOn) return;
+    logSeq++;
+    logBuf.push(new Date().toISOString().slice(11, 23) + ' #' + logSeq + ' ' + text);
+    if (!logTimer) logTimer = setTimeout(flushLog, 2000);
+  }
+  function flushLog() {
+    logTimer = null;
+    if (!logBuf.length) return;
+    var lines = logBuf.splice(0, 60);
+    try {
+      fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lines: lines }), keepalive: true }).catch(function () { });
+    } catch (err) { }
+    if (logBuf.length) logTimer = setTimeout(flushLog, 500);
+  }
+  window.__chordsTvLog = logLine;
+
   function showDebug(key) {
+    if (dbgOn && key !== '-') {
+      // רושמים את המצב רגע אחרי הפעולה (אחרי שהסימון זז)
+      setTimeout(function () { logLine(debugText(key).replace(/\n/g, ' | ')); }, 350);
+    }
     if (!dbgOn || !dbg) return;
     var a = document.activeElement, d = 'none';
     if (a && a !== document.body) {
@@ -352,7 +380,25 @@
         ' "' + ((a.getAttribute('aria-label') || a.textContent || a.value || '') + '').trim().slice(0, 20) + '" @' + Math.round(r.left) + ',' + Math.round(r.top);
     }
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
-    dbg.textContent = 'tv.js v3 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight +
+    dbg.textContent = debugText(key);
+  }
+  function debugText(key) {
+    var a = document.activeElement, d = 'none';
+    if (a && a !== document.body) {
+      var r = a.getBoundingClientRect();
+      d = a.tagName.toLowerCase() + (a.className && typeof a.className === 'string' ? '.' + a.className.split(' ')[0] : '') +
+        ' "' + ((a.getAttribute('aria-label') || a.textContent || a.value || '') + '').trim().slice(0, 20) + '" @' + Math.round(r.left) + ',' + Math.round(r.top);
+    }
+    var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
+    var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
+      document.querySelector('.pl-view') ? 'playlists' : 'home';
+    return 'tv.js v4 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+      ' | scrollY: ' + Math.round(scrollY) +
+      '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
+      (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
+  }
+  function unusedOldDebug(key, d, cv) {
+    return 'tv.js v3 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '');
   }
@@ -441,6 +487,7 @@
 
   // ---------- 4. כפתור "חזור" בשלט ----------
   window.__chordsTvBack = function () {
+    if (dbgOn) setTimeout(function () { logLine(debugText('Back').replace(/\n/g, ' | ')); }, 400);
     // במצב הקלדה: "חזור" רק יוצא מההקלדה, והסימון נשאר על התיבה
     if (editing) { setEditing(false); return true; }
     // א. תפריט או חלון פתוח? סוגרים אותו.
