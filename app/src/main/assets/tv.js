@@ -1,0 +1,245 @@
+/*
+ * תמיכה בשלט של טלוויזיה עבור אתר האקורדים.
+ * הקובץ הזה "מוזרק" לאתר מתוך אפליקציית האנדרואיד, כך שאין צורך לשנות את האתר עצמו.
+ *
+ * מה הוא עושה:
+ *  1. מסמן במסגרת כתומה בולטת את הכפתור שנבחר כרגע (רק כשמשתמשים בשלט או במקלדת, לא במגע).
+ *  2. מאפשר לזוז בין כפתורים בעזרת החיצים, לפי המיקום שלהם על המסך.
+ *  3. כשאין כפתור בכיוון החץ (למשל בתוך שיר ארוך) - גולל את הדף.
+ *  4. כפתור "חזור" בשלט סוגר תפריט פתוח או חוזר למסך הבית.
+ */
+(function () {
+  if (window.__chordsTv) return;
+  window.__chordsTv = true;
+
+  // ---------- 1. עיצוב הסימון ----------
+  var style = document.createElement('style');
+  style.textContent =
+    'html.tv-keys :focus{outline:4px solid #ffb340 !important;outline-offset:3px !important;' +
+    'box-shadow:0 0 0 8px rgba(255,179,64,.28) !important;border-radius:10px;}' +
+    'html.tv-keys input:focus{outline-offset:0 !important;}';
+  (document.head || document.documentElement).appendChild(style);
+
+  var root = document.documentElement;
+  window.addEventListener('keydown', function () { root.classList.add('tv-keys'); }, true);
+  ['pointerdown', 'touchstart', 'mousedown'].forEach(function (t) {
+    window.addEventListener(t, function () { root.classList.remove('tv-keys'); }, true);
+  });
+
+  // ---------- 2. הפיכת כל דבר לחיץ ל"ניתן לבחירה" בשלט ----------
+  var NATIVE = 'a[href],button,input,select,textarea,[tabindex]';
+  var seen = new WeakSet();
+
+  // האתר בנוי ב-React: לחיצה מוגדרת בתוך "מאפיינים נסתרים" של הרכיב, ולא תמיד יש לו סמן של יד.
+  function hasReactClick(el) {
+    var keys = Object.keys(el);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (k.indexOf('__reactProps$') === 0 || k.indexOf('__reactEventHandlers$') === 0) {
+        var p = el[k];
+        return !!(p && (p.onClick || p.onMouseDown || p.onPointerDown || p.onTouchStart));
+      }
+    }
+    return false;
+  }
+
+  function looksClickable(el) {
+    if (el.getAttribute('role') === 'button' || el.getAttribute('role') === 'link' ||
+        el.getAttribute('role') === 'option' || el.getAttribute('role') === 'tab' || el.hasAttribute('onclick')) return true;
+    if (hasReactClick(el)) return true;
+    var cs = getComputedStyle(el);
+    return cs.cursor === 'pointer' && !(el.parentElement && getComputedStyle(el.parentElement).cursor === 'pointer');
+  }
+
+  function makeClickablesFocusable() {
+    var all = document.body ? document.body.getElementsByTagName('*') : [];
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (el.getAttribute('data-tv-made')) continue;
+      if (el.matches(NATIVE) || el.closest('a[href],button')) continue;
+      // רכיב שכבר נבדק ולא היה לחיץ - נבדוק שוב רק אם השתנה (React מוסיף לחיצות אחרי הטעינה)
+      if (seen.has(el) && !hasReactClick(el)) continue;
+      seen.add(el);
+      if (looksClickable(el)) {
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('data-tv-made', '1');
+      }
+    }
+  }
+  var pending = null;
+  new MutationObserver(function () {
+    if (pending) return;
+    pending = setTimeout(function () { pending = null; makeClickablesFocusable(); }, 250);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  makeClickablesFocusable();
+
+  // ---------- 3. ניווט בחיצים לפי מיקום על המסך ----------
+  var SELECTOR = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
+
+  function isVisible(el) {
+    var r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    var cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false;
+    // מוסתר מאחורי משהו אחר (למשל מאחורי תפריט פתוח)?
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (cx >= 0 && cy >= 0 && cx <= innerWidth && cy <= innerHeight) {
+      var top = document.elementFromPoint(cx, cy);
+      if (top && top !== el && !el.contains(top) && !top.contains(el)) return false;
+    }
+    return true;
+  }
+
+  function candidates() {
+    return Array.prototype.filter.call(document.querySelectorAll(SELECTOR), isVisible);
+  }
+
+  function center(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+
+  // בחירת הכפתור הבא בכיוון החץ.
+  // סבב ראשון "קפדני" (הכפתור כולו בכיוון החץ), ואם אין - סבב "סלחני" לפי מרכז הכפתור.
+  // כך גם חץ למטה עובד כשהכפתורים לא מסודרים בדיוק בשורות.
+  function pickNext(cur, dir) {
+    var cr = cur.getBoundingClientRect(), c = center(cr);
+    var list = candidates();
+    for (var pass = 0; pass < 2; pass++) {
+      var best = null, bestScore = Infinity;
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i];
+        if (el === cur || el.contains(cur) || cur.contains(el)) continue;
+        var r = el.getBoundingClientRect(), p = center(r);
+        var main, side, overlap;
+        if (dir === 'down' || dir === 'up') {
+          if (pass === 0) {
+            if (dir === 'down' && r.top < cr.bottom - 4) continue;
+            if (dir === 'up' && r.bottom > cr.top + 4) continue;
+          } else {
+            if (dir === 'down' && p.y <= c.y + 4) continue;
+            if (dir === 'up' && p.y >= c.y - 4) continue;
+          }
+          main = dir === 'down' ? r.top - cr.bottom : cr.top - r.bottom;
+          overlap = Math.min(r.right, cr.right) - Math.max(r.left, cr.left);
+          side = overlap > 0 ? 0 : Math.abs(p.x - c.x);
+        } else {
+          if (pass === 0) {
+            if (dir === 'right' && r.left < cr.right - 4) continue;
+            if (dir === 'left' && r.right > cr.left + 4) continue;
+          } else {
+            if (dir === 'right' && p.x <= c.x + 4) continue;
+            if (dir === 'left' && p.x >= c.x - 4) continue;
+          }
+          main = dir === 'right' ? r.left - cr.right : cr.left - r.right;
+          overlap = Math.min(r.bottom, cr.bottom) - Math.max(r.top, cr.top);
+          side = overlap > 0 ? 0 : Math.abs(p.y - c.y);
+        }
+        var score = Math.max(0, main) + side * 2.5;
+        if (score < bestScore) { bestScore = score; best = el; }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  function firstOnScreen() {
+    var list = candidates().filter(function (el) {
+      var r = el.getBoundingClientRect();
+      return r.bottom > 0 && r.top < innerHeight;
+    });
+    list.sort(function (a, b) {
+      var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      // מלמעלה למטה, ובאותה שורה - מימין לשמאל (עברית)
+      if (Math.abs(ra.top - rb.top) > 24) return ra.top - rb.top;
+      return rb.right - ra.right;
+    });
+    return list[0] || null;
+  }
+
+  function focusEl(el) {
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }
+
+  function scrollPage(amount) {
+    // גלילת האזור הנגלל הגדול ביותר (לרוב הדף עצמו)
+    var target = document.scrollingElement || document.documentElement;
+    var el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    while (el && el !== document.body) {
+      var cs = getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 10) { target = el; break; }
+      el = el.parentElement;
+    }
+    target.scrollBy({ top: amount, behavior: 'smooth' });
+  }
+  window.__chordsTvScroll = function (pages) { scrollPage(innerHeight * 0.6 * pages); };
+
+  var DIRS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+
+  window.addEventListener('keydown', function (e) {
+    var dir = DIRS[e.key];
+    var active = document.activeElement;
+    var hasFocus = active && active !== document.body && active.matches && active.matches(SELECTOR) && isVisible(active);
+
+    if ((e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') && window.__chordsTvBack) {
+      e.preventDefault();
+      window.__chordsTvBack();
+      return;
+    }
+    if (e.key === 'Enter' && hasFocus && active.getAttribute('data-tv-made')) {
+      e.preventDefault();
+      active.click();
+      return;
+    }
+    if (e.key === 'PageDown') { e.preventDefault(); scrollPage(innerHeight * 0.8); return; }
+    if (e.key === 'PageUp') { e.preventDefault(); scrollPage(-innerHeight * 0.8); return; }
+    if (!dir) return;
+
+    // בתוך תיבת טקסט: חיצים ימינה/שמאלה מזיזים את הסמן בטקסט
+    if (hasFocus && /^(INPUT|TEXTAREA)$/.test(active.tagName) && (dir === 'left' || dir === 'right') && active.value) return;
+    if (hasFocus && active.tagName === 'SELECT') return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!hasFocus) {
+      var first = firstOnScreen();
+      if (first) focusEl(first); else if (dir === 'up' || dir === 'down') scrollPage(dir === 'down' ? innerHeight * 0.6 : -innerHeight * 0.6);
+      return;
+    }
+
+    var next = pickNext(active, dir);
+    if (next) {
+      var r = next.getBoundingClientRect();
+      var tooFar = (dir === 'down' && r.top > innerHeight * 1.3) || (dir === 'up' && r.bottom < -innerHeight * 0.3);
+      if (!tooFar) { focusEl(next); return; }
+    }
+    if (dir === 'down' || dir === 'up') {
+      scrollPage(dir === 'down' ? innerHeight * 0.6 : -innerHeight * 0.6);
+      // אחרי הגלילה: אם הכפתור המסומן יצא מהמסך, מסמנים כפתור שנראה עכשיו
+      setTimeout(function () {
+        var a = document.activeElement, r = a && a.getBoundingClientRect && a.getBoundingClientRect();
+        if (!r || r.bottom < 0 || r.top > innerHeight) {
+          var f = firstOnScreen();
+          if (f) f.focus({ preventScroll: true });
+        }
+      }, 450);
+    }
+  }, true);
+
+  // ---------- 4. כפתור "חזור" בשלט ----------
+  window.__chordsTvBack = function () {
+    // א. תפריט או חלון פתוח? סוגרים אותו.
+    var closers = Array.prototype.filter.call(document.querySelectorAll('button,[role=button],[tabindex]'), function (b) {
+      var t = (b.textContent || '').trim();
+      var l = b.getAttribute('aria-label') || '';
+      return (t === '✕' || t === '×' || /סגור|close/i.test(l)) && isVisible(b);
+    });
+    if (closers.length) { closers[0].click(); return true; }
+
+    // ב. לא במסך הבית? חוזרים אליו.
+    var home = document.querySelector('button.brand,[aria-label="מסך הבית"]');
+    var onHome = /חפשו שיר או אמן/.test(document.body.innerText);
+    if (home && !onHome) { home.click(); window.scrollTo(0, 0); return true; }
+
+    return false; // במסך הבית - האפליקציה תציע לצאת
+  };
+})();

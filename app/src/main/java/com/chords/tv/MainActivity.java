@@ -1,0 +1,213 @@
+package com.chords.tv;
+
+import android.app.Activity;
+import android.app.UiModeManager;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.WindowManager;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+
+/**
+ * המסך היחיד של האפליקציה: "חלון דפדפן" שמציג את אתר האקורדים,
+ * ומוסיף לו תמיכה בשלט של טלוויזיה (הקובץ assets/tv.js).
+ */
+public class MainActivity extends Activity {
+
+    private static final String SITE = "https://chords-app-db8b6.web.app/";
+
+    private WebView web;
+    private String tvScript = "";
+    private long lastBackPress = 0;
+    private boolean showingError = false;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        // בטלוויזיה: המסך לא יכבה באמצע שיר
+        if (isTv()) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+
+        tvScript = readAsset("tv.js");
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#121214"));
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);          // שמירת פלייליסטים והגדרות
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        if (isTv()) {
+            s.setTextZoom(115);                // טקסט קצת יותר גדול לצפייה מהספה
+        }
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                String scheme = u.getScheme();
+                // רק כתובות אינטרנט רגילות נפתחות בתוך האפליקציה
+                return !("http".equals(scheme) || "https".equals(scheme));
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!showingError) {
+                    view.evaluateJavascript(tvScript, null);
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    showOffline();
+                }
+            }
+        });
+
+        setContentView(web);
+        web.requestFocus();
+
+        if (savedInstanceState != null) {
+            web.restoreState(savedInstanceState);
+        } else {
+            web.loadUrl(SITE);
+        }
+
+        // בדיקת עדכון חדש ב-GitHub (פעם אחת בכל פתיחה)
+        new Updater(this).checkInBackground();
+    }
+
+    private boolean isTv() {
+        UiModeManager m = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+        return m != null && m.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+    }
+
+    private void showOffline() {
+        showingError = true;
+        String html = "<html dir='rtl'><body style='background:#121214;color:#ececf0;font-family:sans-serif;"
+                + "display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center;font-size:24px;padding:24px'>"
+                + getString(R.string.offline) + "</body></html>";
+        web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+    }
+
+    private void retry() {
+        showingError = false;
+        web.loadUrl(SITE);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN) {
+            int c = event.getKeyCode();
+            if (c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_ESCAPE) return true;
+            return super.dispatchKeyEvent(event);
+        }
+        int code = event.getKeyCode();
+
+        // כפתור "חזור" בשלט (וגם Esc במקלדת)
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
+            if (event.getRepeatCount() == 0) handleBack();
+            return true;
+        }
+
+        if (showingError && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
+            retry();
+            return true;
+        }
+
+        // כפתורי ערוצים / קדימה-אחורה בשלט: גלילה של השיר
+        if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
+            web.evaluateJavascript("window.__chordsTvScroll && window.__chordsTvScroll(1)", null);
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_MEDIA_REWIND) {
+            web.evaluateJavascript("window.__chordsTvScroll && window.__chordsTvScroll(-1)", null);
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public void onBackPressed() {
+        handleBack();
+    }
+
+    /** מה קורה בלחיצה על "חזור": סגירת תפריט -> חזרה לעמוד הקודם -> מסך הבית -> יציאה (בלחיצה כפולה). */
+    private void handleBack() {
+        if (showingError) {
+            finish();
+            return;
+        }
+        web.evaluateJavascript("window.__chordsTvBack ? window.__chordsTvBack() : false", result -> {
+            if ("true".equals(result)) {
+                return;
+            }
+            if (web.canGoBack()) {
+                web.goBack();
+                return;
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastBackPress < 2000) {
+                finish();
+            } else {
+                lastBackPress = now;
+                Toast.makeText(this, R.string.exit_hint, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        web.saveState(outState);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        web.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        web.destroy();
+        super.onDestroy();
+    }
+
+    private String readAsset(String name) {
+        try (InputStream in = getAssets().open(name)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+}

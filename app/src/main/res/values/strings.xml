@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">אקורדים</string>
+    <string name="exit_hint">לחצו שוב על "חזור" כדי לצאת</string>
+    <string name="offline">אין חיבור לאינטרנט. בדקו את החיבור ולחצו אישור כדי לנסות שוב.</string>
+</resources>

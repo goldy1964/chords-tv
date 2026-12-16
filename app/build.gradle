@@ -1,0 +1,44 @@
+plugins { id 'com.android.application' }
+
+// מספר הגרסה מגיע מהבנייה האוטומטית ב-GitHub (כל בנייה = מספר גדול יותר)
+def vc = Integer.parseInt((project.findProperty('versionCode') ?: '1').toString())
+// מפתח החתימה הקבוע נשמר כ"סודות" ב-GitHub (SIGNING_KEYSTORE_B64 + SIGNING_PASSWORD), לא בתוך הקוד.
+// אם הסודות עוד לא הוגדרו - נחתם במפתח בדיקה.
+def signPw = System.getenv('SIGNING_PASSWORD')
+def ksFile = signPw ? System.getenv('SIGNING_KEYSTORE_FILE') : null
+
+android {
+    namespace 'com.chords.tv'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.chords.tv'
+        minSdk 23
+        targetSdk 35
+        versionCode vc
+        versionName "1.${vc}"
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile) {
+                storeFile file(ksFile)
+                storePassword signPw
+                keyAlias 'chords'
+                keyPassword signPw
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // מפתח קבוע = אפשר להתקין עדכונים מעל הגרסה הקודמת בלי למחוק אותה
+            signingConfig ksFile ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
