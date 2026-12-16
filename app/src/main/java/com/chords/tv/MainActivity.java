@@ -204,7 +204,9 @@ public class MainActivity extends Activity {
         if (event.getAction() != KeyEvent.ACTION_DOWN) {
             int c = event.getKeyCode();
             if (c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_ESCAPE) return true;
-            if (textFocus && (c == KeyEvent.KEYCODE_DPAD_DOWN || c == KeyEvent.KEYCODE_DPAD_UP)) return true;
+            // שחרור של מקש שהעברנו בעצמנו - לא שולחים לחלון הדפדפן
+            if (c == routedDown) { routedDown = -1; return true; }
+            if (navKeyFor(c) != null && !(textFocus && editing)) return true;
             return super.dispatchKeyEvent(event);
         }
         int code = event.getKeyCode();
@@ -222,17 +224,29 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        // חץ למעלה/למטה כשהסימון על תיבת החיפוש: בטלוויזיה תיבת הטקסט "בולעת" את החצים,
-        // אז מעבירים אותם ישירות לקוד הניווט (tv.js), שמעביר את הסימון לתוצאות.
-        // (אם המקלדת שעל המסך פתוחה והשתמשה בחץ - הוא בכלל לא מגיע לכאן.)
-        if (textFocus && (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP)) {
-            if (editing) {
+        // ---- כל החצים וכפתור OK עוברים ישירות לקוד הניווט (tv.js) ----
+        // כך "חלון הדפדפן" לא מתחרה בנו על הסימון, ולחיצה אחת = פעולה אחת.
+        String navKey = navKeyFor(code);
+        if (navKey != null) {
+            boolean isOk = "Enter".equals(navKey);
+            // בזמן הקלדה: ימינה/שמאלה מזיזים את הסמן בטקסט, ו-OK שולח את החיפוש - כרגיל
+            if (textFocus && editing && (isOk || "ArrowLeft".equals(navKey) || "ArrowRight".equals(navKey))) {
+                return super.dispatchKeyEvent(event);
+            }
+            if (editing && !isOk) {
                 editing = false;
                 InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
                 if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
             }
-            String key = code == KeyEvent.KEYCODE_DPAD_DOWN ? "ArrowDown" : "ArrowUp";
-            web.evaluateJavascript("window.__chordsTvNav && window.__chordsTvNav('" + key + "')", null);
+            routedDown = code;
+            web.evaluateJavascript("if(!window.__chordsTv){" + tvScript + "\n}"
+                    + "window.__chordsTvNav && window.__chordsTvNav('" + navKey + "')", null);
+            return true;
+        }
+
+        // כפתור 0 / INFO / MENU בשלט: מסך אבחון (מה נלחץ ואיפה הסימון)
+        if (code == KeyEvent.KEYCODE_0 || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_MENU) {
+            web.evaluateJavascript("window.__chordsTvDebug && window.__chordsTvDebug()", null);
             return true;
         }
 
@@ -276,6 +290,22 @@ public class MainActivity extends Activity {
     }
 
     /** יציאה מלאה: סוגרים את המסך, מוחקים מרשימת האפליקציות האחרונות, ועוצרים את התהליך. */
+    private int routedDown = -1;
+
+    /** איזה מקש של השלט הוא חץ / OK, ובאיזה שם הקוד באתר מכיר אותו. */
+    private static String navKeyFor(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP: return "ArrowUp";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "ArrowDown";
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "ArrowLeft";
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "ArrowRight";
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER: return "Enter";
+            default: return null;
+        }
+    }
+
     private void exitApp() {
         finishAndRemoveTask();
         android.os.Process.killProcess(android.os.Process.myPid());

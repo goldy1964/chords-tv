@@ -134,12 +134,16 @@
           overlap = Math.min(r.right, cr.right) - Math.max(r.left, cr.left);
           side = overlap > 0 ? 0 : Math.abs(p.x - c.x);
         } else {
+          // ימינה/שמאלה נשארים באותה שורה - לא קופצים לשורה אחרת במסך
+          if (Math.abs(p.y - c.y) > Math.max(r.height, cr.height)) continue;
           if (pass === 0) {
             if (dir === 'right' && r.left < cr.right - 4) continue;
             if (dir === 'left' && r.right > cr.left + 4) continue;
           } else {
             if (dir === 'right' && p.x <= c.x + 4) continue;
             if (dir === 'left' && p.x >= c.x - 4) continue;
+            // ימינה/שמאלה נשארים באותה שורה - לא קופצים לשורה אחרת במסך
+            if (Math.abs(p.y - c.y) > Math.max(r.height, cr.height)) continue;
           }
           main = dir === 'right' ? r.left - cr.right : cr.left - r.right;
           overlap = Math.min(r.bottom, cr.bottom) - Math.max(r.top, cr.top);
@@ -239,6 +243,7 @@
   function focusNewPanel() {
     var before = new Set(candidates());
     var from = document.activeElement;
+    var fr = from && from.getBoundingClientRect ? from.getBoundingClientRect() : null;
     var tries = 0;
     (function check() {
       tries++;
@@ -248,6 +253,14 @@
       });
       // הכפתור שלחצנו עליו עדיין גלוי ולא מכוסה (למשל בחירת טורים) - לא מזיזים את הסימון
       var fromStill = from && from !== document.body && document.contains(from) && isVisible(from) && document.activeElement === from;
+      // הכפתור צויר מחדש באותו מקום (למשל בחירת טורים) - מסמנים את הכפתור החדש שבאותו מקום
+      if (from && !document.contains(from) && fr && fr.width) {
+        var same = nearestTo({ x: fr.left + fr.width / 2, y: fr.top + fr.height / 2 });
+        if (same) {
+          var sr = same.getBoundingClientRect();
+          if (Math.abs(sr.left - fr.left) < 12 && Math.abs(sr.top - fr.top) < 12) { focusEl(same); return; }
+        }
+      }
       if (fresh.length >= 2 && !fromStill) {
         // לא לנחות על כפתור הסגירה (✕) של התפריט
         var real = fresh.filter(function (el) { return !isCloser(el); });
@@ -284,11 +297,59 @@
   document.addEventListener('focusin', reportTextFocus, true);
   document.addEventListener('focusout', function () { setTimeout(reportTextFocus, 0); }, true);
   reportTextFocus();
-  // האפליקציה שולחת לכאן חץ שהיא תפסה (ArrowDown / ArrowUp)
+  // ---------- הכניסה הראשית מהאפליקציה ----------
+  // האפליקציה תופסת כל חץ ו-OK בשלט ושולחת לכאן: 'ArrowUp' / 'ArrowDown' / 'ArrowLeft' / 'ArrowRight' / 'Enter'
+  var lastErr = '';
+  window.addEventListener('error', function (e) { lastErr = (e && e.message) || String(e); }, true);
   window.__chordsTvNav = function (key) {
-    if (editing) setEditing(false);
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
+    root.classList.add('tv-keys');
+    try {
+      if (key === 'Enter') pressOk();
+      else {
+        if (editing) setEditing(false);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
+      }
+    } catch (err) { lastErr = String(err && err.message || err); }
+    showDebug(key);
   };
+
+  // OK בשלט: לחיצה אחת על הכפתור המסומן
+  function pressOk() {
+    var a = document.activeElement;
+    var ok = a && a !== document.body && a.matches && a.matches(SELECTOR) && isVisible(a);
+    if (!ok) { var f = (lastRect && nearestTo(lastRect)) || firstOnScreen(); if (f) focusEl(f); return; }
+    if (isText(a)) { if (!editing) setEditing(true); return; }
+    if (a.tagName === 'SELECT') return;
+    focusNewPanel();
+    a.click();
+  }
+
+  // מסך אבחון: כפתור 0 בשלט מדליק/מכבה
+  var dbg = null, dbgOn = false;
+  window.__chordsTvDebug = function () {
+    dbgOn = !dbgOn;
+    if (!dbg) {
+      dbg = document.createElement('div');
+      dbg.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:2147483647;background:rgba(0,0,0,.85);color:#0f0;' +
+        'font:14px monospace;padding:8px 10px;border-radius:8px;max-width:60vw;direction:ltr;white-space:pre-wrap;pointer-events:none';
+      document.body.appendChild(dbg);
+    }
+    dbg.style.display = dbgOn ? 'block' : 'none';
+    showDebug('-');
+  };
+  function showDebug(key) {
+    if (!dbgOn || !dbg) return;
+    var a = document.activeElement, d = 'none';
+    if (a && a !== document.body) {
+      var r = a.getBoundingClientRect();
+      d = a.tagName.toLowerCase() + (a.className && typeof a.className === 'string' ? '.' + a.className.split(' ')[0] : '') +
+        ' "' + ((a.getAttribute('aria-label') || a.textContent || a.value || '') + '').trim().slice(0, 20) + '" @' + Math.round(r.left) + ',' + Math.round(r.top);
+    }
+    var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
+    dbg.textContent = 'tv.js v2 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight +
+      '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
+      (lastErr ? '\nerror: ' + lastErr : '');
+  }
   window.__chordsTvEndEdit = function () { if (editing) setEditing(false); return true; };
   document.addEventListener('focusout', function (e) { if (editing && isText(e.target)) setEditing(false); }, true);
   // במגע (טלפון) לחיצה על התיבה נכנסת ישר להקלדה
