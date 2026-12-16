@@ -495,9 +495,19 @@
     } catch (err) { }
     if (logBuf.length) logTimer = setTimeout(flushLog, 1000);
   }
+  // גלילה אוטומטית: כל 3 שניות רושמים איפה הדף ובאיזה קצב, כדי לראות אם היא באמת זזה בטלוויזיה
+  var lastScrollY = -1;
+  setInterval(function () {
+    var bar = document.querySelector('.pills-bottom');
+    if (!bar || !/עצור/.test(bar.textContent || '')) { lastScrollY = -1; return; }
+    var y = Math.round(scrollY), m = (bar.textContent.match(/♩(\d+)/) || [])[1] || '?';
+    autoLog('SCROLL y=' + y + ' moved=' + (lastScrollY < 0 ? 0 : y - lastScrollY) + ' bpm=' + m +
+      ' max=' + (document.documentElement.scrollHeight - innerHeight));
+    lastScrollY = y;
+  }, 3000);
   if (!window.__chordsTvStarted) {
     window.__chordsTvStarted = true;
-    autoLog('START tv.js v17 app=' + appVer + ' model=' + devModel + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+    autoLog('START tv.js v18 app=' + appVer + ' model=' + devModel + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
       ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
@@ -527,7 +537,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v17 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v18 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
