@@ -48,3 +48,8 @@ jobs:
           name: אקורדים - גרסה ${{ env.VC }}
           body_path: notes.txt
           files: chords-tv.apk
+      # שומרים רק את שתי הגרסאות האחרונות (כדי לא לתפוס מקום)
+      - name: Keep only the 2 newest releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[2:][].tagName' | xargs -r -n1 gh release delete --repo "$GITHUB_REPOSITORY" --cleanup-tag -y

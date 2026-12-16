@@ -80,6 +80,10 @@
   function isVisible(el) {
     var r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
+    // מחוץ למסך לצדדים (למשל תפריט צדדי סגור שמוסתר מימין) - לא נחשב
+    var inX = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
+    if (inX < r.width / 2) return false;
+    if (el.closest('[aria-hidden="true"],[inert]')) return false;
     var cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false;
     // מוסתר מאחורי משהו אחר (למשל מאחורי תפריט פתוח)?
@@ -91,8 +95,16 @@
     return true;
   }
 
+  // אקורדים בתוך מילות השיר לא משתתפים בניווט, כדי שהחצים יעברו ישר לכפתורים ולגלילה
+  var SKIP = '.chord-tap';
   function candidates() {
-    return Array.prototype.filter.call(document.querySelectorAll(SELECTOR), isVisible);
+    return Array.prototype.filter.call(document.querySelectorAll(SELECTOR), function (el) {
+      if (el.matches(SKIP)) return false;
+      // רקע כהה שמכסה את כל המסך מאחורי תפריט פתוח - לא כפתור
+      var r = el.getBoundingClientRect();
+      if (r.width > innerWidth * 0.8 && r.height > innerHeight * 0.8 && el.getAttribute('data-tv-made')) return false;
+      return isVisible(el);
+    });
   }
 
   function center(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
@@ -155,12 +167,47 @@
     return list[0] || null;
   }
 
+  // זוכרים איפה היה הסימון האחרון, כדי לחזור לסביבה שלו אם הכפתור נעלם
+  var lastRect = null;
+  document.addEventListener('focusin', function (e) {
+    var r = e.target.getBoundingClientRect && e.target.getBoundingClientRect();
+    if (r && r.width) lastRect = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, true);
+  function nearestTo(pt) {
+    var best = null, bd = Infinity;
+    candidates().forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) return;
+      var dx = r.left + r.width / 2 - pt.x, dy = r.top + r.height / 2 - pt.y, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = el; }
+    });
+    return best;
+  }
+
   function focusEl(el) {
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }
 
+  // תצוגת טורים (2-4): השיר מחולק לעמודים לרוחב, ולכן "גלילה" = מעבר לעמוד הבא / הקודם
+  function flipPage(forward) {
+    if (!document.querySelector('.song-body.page-view')) return false;
+    var label = forward ? 'עמוד הבא' : 'עמוד קודם';
+    var b = document.querySelector('button[aria-label="' + label + '"]');
+    if (b && !b.disabled) b.click();
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (!a || a === document.body || a.disabled) {
+        var other = document.querySelector('button[aria-label="' + (forward ? 'עמוד קודם' : 'עמוד הבא') + '"]');
+        var target = (b && !b.disabled) ? b : other;
+        if (target && !target.disabled) target.focus({ preventScroll: true });
+      }
+    }, 150);
+    return true;
+  }
+
   function scrollPage(amount) {
+    if (flipPage(amount > 0)) return;
     // גלילת האזור הנגלל הגדול ביותר (לרוב הדף עצמו)
     var target = document.scrollingElement || document.documentElement;
     var el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
@@ -188,8 +235,10 @@
     var l = b.getAttribute('aria-label') || '';
     return t === '✕' || t === '×' || t === 'X' || /סגור|close/i.test(l);
   }
+  var opener = null; // הכפתור שפתח את החלון האחרון, כדי לחזור אליו כשהחלון נסגר
   function focusNewPanel() {
     var before = new Set(candidates());
+    var from = document.activeElement;
     var tries = 0;
     (function check() {
       tries++;
@@ -197,12 +246,15 @@
         var r = el.getBoundingClientRect();
         return !before.has(el) && r.bottom > 0 && r.top < innerHeight;
       });
-      if (fresh.length >= 2) {
+      // הכפתור שלחצנו עליו עדיין גלוי ולא מכוסה (למשל בחירת טורים) - לא מזיזים את הסימון
+      var fromStill = from && from !== document.body && document.contains(from) && isVisible(from) && document.activeElement === from;
+      if (fresh.length >= 2 && !fromStill) {
         // לא לנחות על כפתור הסגירה (✕) של התפריט
         var real = fresh.filter(function (el) { return !isCloser(el); });
         (real.length ? real : fresh).sort(topFirst);
         focusEl((real.length ? real : fresh)[0]);
-      } else if (tries < 6) {
+        opener = from;
+      } else if (tries < 17) { // תפריט נפתח באנימציה, לפעמים לוקח יותר משנייה
         setTimeout(check, 150);
       }
     })();
@@ -275,6 +327,11 @@
     makeClickablesFocusable();
     var fromText = hasFocus && isText(active);
 
+    if (!hasFocus && lastRect) {
+      // הכפתור המסומן נעלם או הפך ללא פעיל (למשל "עמוד הבא" בעמוד האחרון) - מסמנים את הקרוב אליו
+      var near = nearestTo(lastRect);
+      if (near) { focusEl(near); return; }
+    }
     if (!hasFocus) {
       var first = firstOnScreen();
       if (first) focusEl(first); else if (dir === 'up' || dir === 'down') scrollPage(dir === 'down' ? innerHeight * 0.6 : -innerHeight * 0.6);
@@ -313,12 +370,27 @@
       var l = b.getAttribute('aria-label') || '';
       return (t === '✕' || t === '×' || /סגור|close/i.test(l)) && isVisible(b);
     });
-    if (closers.length) { closers[0].click(); return true; }
+    if (closers.length) {
+      closers[0].click();
+      var back = opener; opener = null;
+      setTimeout(function () {
+        var a = document.activeElement;
+        if (a && a !== document.body && isVisible(a)) return;
+        if (back && document.contains(back) && isVisible(back)) focusEl(back);
+        else { var n = lastRect && nearestTo(lastRect); if (n) focusEl(n); }
+      }, 200);
+      return true;
+    }
 
     // ב. לא במסך הבית? חוזרים אליו.
+    // מסך שיר, תוצאות חיפוש או פלייליסטים = לא במסך הבית
     var home = document.querySelector('button.brand,[aria-label="מסך הבית"]');
-    var onHome = /חפשו שיר או אמן/.test(document.body.innerText);
-    if (home && !onHome) { home.click(); window.scrollTo(0, 0); return true; }
+    var onHome = !document.querySelector('.song-page, .results-wrap, .pl-view');
+    if (home && !onHome) {
+      home.click(); window.scrollTo(0, 0);
+      setTimeout(function () { var f = firstOnScreen(); if (f) f.focus({ preventScroll: true }); }, 300);
+      return true;
+    }
 
     return false; // במסך הבית - האפליקציה תציע לצאת
   };
