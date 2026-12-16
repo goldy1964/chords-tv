@@ -175,6 +175,39 @@
 
   var DIRS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
+  // ---------- תפריט או חלון שנפתח: מסמנים את הכפתור הראשון בו ----------
+  // לפני הלחיצה זוכרים אילו כפתורים נראים; אחרי הלחיצה, אם הופיעו כמה כפתורים חדשים
+  // (למשל תפריט צדדי), מסמנים את העליון מביניהם (ובאותה שורה - הימני, כי עברית).
+  function topFirst(a, b) {
+    var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    if (Math.abs(ra.top - rb.top) > 12) return ra.top - rb.top;
+    return rb.right - ra.right;
+  }
+  function isCloser(b) {
+    var t = (b.textContent || '').trim();
+    var l = b.getAttribute('aria-label') || '';
+    return t === '✕' || t === '×' || t === 'X' || /סגור|close/i.test(l);
+  }
+  function focusNewPanel() {
+    var before = new Set(candidates());
+    var tries = 0;
+    (function check() {
+      tries++;
+      var fresh = candidates().filter(function (el) {
+        var r = el.getBoundingClientRect();
+        return !before.has(el) && r.bottom > 0 && r.top < innerHeight;
+      });
+      if (fresh.length >= 2) {
+        // לא לנחות על כפתור הסגירה (✕) של התפריט
+        var real = fresh.filter(function (el) { return !isCloser(el); });
+        (real.length ? real : fresh).sort(topFirst);
+        focusEl((real.length ? real : fresh)[0]);
+      } else if (tries < 6) {
+        setTimeout(check, 150);
+      }
+    })();
+  }
+
   // ---------- מצב הקלדה בתיבת טקסט ----------
   // רגיל ("מצב ניווט"): החצים זזים בין כפתורים גם כשהסימון על תיבת החיפוש.
   // אישור (OK) על התיבה = "מצב הקלדה": המקלדת נפתחת והחצים ימינה/שמאלה זזים בתוך הטקסט.
@@ -223,9 +256,11 @@
     }
     if (e.key === 'Enter' && hasFocus && active.getAttribute('data-tv-made')) {
       e.preventDefault();
+      focusNewPanel();
       active.click();
       return;
     }
+    if (e.key === 'Enter' && hasFocus && !isText(active)) focusNewPanel();
     if (e.key === 'PageDown') { e.preventDefault(); scrollPage(innerHeight * 0.8); return; }
     if (e.key === 'PageUp') { e.preventDefault(); scrollPage(-innerHeight * 0.8); return; }
     if (!dir) return;

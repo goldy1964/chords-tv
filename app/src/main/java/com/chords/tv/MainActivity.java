@@ -220,7 +220,7 @@ public class MainActivity extends Activity {
     /** מה קורה בלחיצה על "חזור": סגירת תפריט -> חזרה לעמוד הקודם -> מסך הבית -> יציאה (בלחיצה כפולה). */
     private void handleBack() {
         if (showingError) {
-            finish();
+            exitApp();
             return;
         }
         web.evaluateJavascript("window.__chordsTvBack ? window.__chordsTvBack() : false", result -> {
@@ -233,12 +233,28 @@ public class MainActivity extends Activity {
             }
             long now = System.currentTimeMillis();
             if (now - lastBackPress < 2000) {
-                finish();
+                exitApp();
             } else {
                 lastBackPress = now;
                 Toast.makeText(this, R.string.exit_hint, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    /** יציאה מלאה: סוגרים את המסך, מוחקים מרשימת האפליקציות האחרונות, ועוצרים את התהליך. */
+    private void exitApp() {
+        finishAndRemoveTask();
+        android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // בטלוויזיה: יציאה למסך הבית (כפתור הבית בשלט) סוגרת את האפליקציה לגמרי,
+        // חוץ מאשר בזמן התקנת עדכון (שאז מסך ההתקנה של אנדרואיד מוצג מעליה).
+        if (isTv() && !Updater.busy && !isChangingConfigurations()) {
+            exitApp();
+        }
     }
 
     @Override
