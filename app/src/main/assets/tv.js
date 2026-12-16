@@ -168,7 +168,17 @@
     el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }
 
+  // תצוגת טורים (2-4): השיר מחולק לעמודים לרוחב, ולכן "גלילה" = מעבר לעמוד הבא / הקודם
+  function flipPage(forward) {
+    if (!document.querySelector('.song-body.page-view')) return false;
+    var label = forward ? 'עמוד הבא' : 'עמוד קודם';
+    var b = document.querySelector('button[aria-label="' + label + '"]');
+    if (b && !b.disabled) b.click();
+    return true;
+  }
+
   function scrollPage(amount) {
+    if (flipPage(amount > 0)) return;
     // גלילת האזור הנגלל הגדול ביותר (לרוב הדף עצמו)
     var target = document.scrollingElement || document.documentElement;
     var el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
