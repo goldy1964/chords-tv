@@ -248,7 +248,7 @@
         (real.length ? real : fresh).sort(topFirst);
         focusEl((real.length ? real : fresh)[0]);
         opener = from;
-      } else if (tries < 6) {
+      } else if (tries < 17) { // תפריט נפתח באנימציה, לפעמים לוקח יותר משנייה
         setTimeout(check, 150);
       }
     })();
@@ -377,9 +377,14 @@
     }
 
     // ב. לא במסך הבית? חוזרים אליו.
+    // מסך שיר, תוצאות חיפוש או פלייליסטים = לא במסך הבית
     var home = document.querySelector('button.brand,[aria-label="מסך הבית"]');
-    var onHome = /חפשו שיר או אמן/.test(document.body.innerText);
-    if (home && !onHome) { home.click(); window.scrollTo(0, 0); return true; }
+    var onHome = !document.querySelector('.song-page, .results-wrap, .pl-view');
+    if (home && !onHome) {
+      home.click(); window.scrollTo(0, 0);
+      setTimeout(function () { var f = firstOnScreen(); if (f) f.focus({ preventScroll: true }); }, 300);
+      return true;
+    }
 
     return false; // במסך הבית - האפליקציה תציע לצאת
   };
