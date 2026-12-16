@@ -246,7 +246,9 @@
         var r = el.getBoundingClientRect();
         return !before.has(el) && r.bottom > 0 && r.top < innerHeight;
       });
-      if (fresh.length >= 2) {
+      // הכפתור שלחצנו עליו עדיין גלוי ולא מכוסה (למשל בחירת טורים) - לא מזיזים את הסימון
+      var fromStill = from && from !== document.body && document.contains(from) && isVisible(from) && document.activeElement === from;
+      if (fresh.length >= 2 && !fromStill) {
         // לא לנחות על כפתור הסגירה (✕) של התפריט
         var real = fresh.filter(function (el) { return !isCloser(el); });
         (real.length ? real : fresh).sort(topFirst);
