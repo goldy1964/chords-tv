@@ -1,6 +1,7 @@
 // סיכום יומי של יומן האפליקציה, בשביל הדוח היומי במייל.
 // GET /api/report            - סיכום של 24 השעות האחרונות, כטבלה בעברית (Markdown)
 // GET /api/report?format=json - אותו סיכום כנתונים
+// כולל טבלה נוספת: פירוט לפי דגם מכשיר (טלוויזיה / סטרימר)
 // GET /api/report?hours=48    - חלון זמן אחר (עד 168 שעות)
 import { hasStore, redis, ilDate, ilTime, dayKey } from '../lib/store.js';
 
@@ -17,7 +18,7 @@ export function summarize(rows, fromMs) {
     if (p.length < 4) continue;
     const t = Date.parse(p[0]);
     if (!(t >= fromMs)) continue;
-    const ver = p[1], dev = p[2];
+    const ver = p[1], dev = p[2].split('@')[0];
     let text = p.slice(3).join('|').replace(/^\d\d:\d\d:\d\d(\.\d+)?\s+#\d+\s+/, '').trim();
     s.lines++;
     if (s.first === null || t < s.first) s.first = t;
@@ -35,7 +36,7 @@ export function summarize(rows, fromMs) {
     const ms = +((text.match(/\bms[=:]\s*(\d+)/) || [])[1] || NaN);
     if (ms >= 0) s.times.push(ms);
     if ((m = text.match(/^SLOW\s+(\d+)\s*(.*)/))) s.slow.push({ ms: +m[1], what: m[2].slice(0, 80) });
-    else if (ms >= SLOW_MS) s.slow.push({ ms, what: (key ? 'מקש ' + key : '') + (scr ? ' במסך ' + scr : '') });
+    else if (ms >= SLOW_MS) s.slow.push({ ms, what: (key ? 'מקש ' + key : '') + (scr ? ' במסך ' + (SCREEN_HE[scr] || scr) : '') });
     if ((m = text.match(/^ERR\s+(.*)/) || text.match(/\berror:\s*([^|]+)/))) inc(s.errors, m[1].trim().slice(0, 120));
     if (/^STUCK\b/.test(text)) inc(s.stuck, ((text.match(/^STUCK\s+(\S+)/) || [])[1] || '?') + (scr ? ' במסך ' + (SCREEN_HE[scr] || scr) : ''));
   }
@@ -44,7 +45,7 @@ export function summarize(rows, fromMs) {
   return {
     lines: s.lines,
     sessions: s.sessions,
-    devices: s.devices.size,
+    devices: s.devices.size || (s.lines ? 1 : 0),
     versions: [...s.versions].sort(),
     chrome: [...s.chrome].sort(),
     first: s.first, last: s.last,
@@ -61,10 +62,31 @@ export function summarize(rows, fromMs) {
   };
 }
 
+// דגם המכשיר של שורה: מהשדה model, או מתוך ה-UserAgent (Android ...; <דגם> Build/)
+const uaModel = (text) => ((text.match(/Android [\d.]+; ([^;)]+?)(?: Build\/|\))/) || [])[1] || '').trim();
+export function byModel(rows, fromMs) {
+  const devModel = {};
+  for (const row of rows) {
+    const p = row.split('|'); if (p.length < 4) continue;
+    const [dev, model] = p[2].split('@');
+    const m = model || uaModel(p.slice(3).join('|'));
+    if (m) devModel[dev || '?'] = m;
+  }
+  const groups = {};
+  for (const row of rows) {
+    const p = row.split('|'); if (p.length < 4) continue;
+    const [dev, model] = p[2].split('@');
+    const m = model || devModel[dev || '?'] || 'דגם לא ידוע';
+    (groups[m] = groups[m] || []).push(row);
+  }
+  return Object.entries(groups).map(([model, g]) => ({ model, ...summarize(g, fromMs) }))
+    .filter((x) => x.lines).sort((a, b) => b.lines - a.lines);
+}
+
 const SCREEN_HE = { home: 'בית', results: 'תוצאות חיפוש', song: 'שיר', playlists: 'רשימות' };
 const list = (pairs, f = (k) => k) => pairs.length ? pairs.map(([k, n]) => f(k) + ' (' + n + ')').join(', ') : '-';
 
-export function toMarkdown(r, hours) {
+export function toMarkdown(r, hours, models = []) {
   if (!r.lines) return '### אפליקציית האקורדים (טלוויזיה)\n\nלא הגיע יומן מהאפליקציה ב-' + hours + ' השעות האחרונות.\n';
   const when = ilTime(new Date(r.first)) + ' עד ' + ilTime(new Date(r.last));
   const rows = [
@@ -78,7 +100,11 @@ export function toMarkdown(r, hours) {
     ['שגיאות', r.errorCount ? r.errorCount + ': ' + list(r.errors) : 'אין'],
   ];
   return '### אפליקציית האקורדים (טלוויזיה)\n\n| נושא | מה קרה |\n|---|---|\n' +
-    rows.map(([a, b]) => '| ' + a + ' | ' + String(b).replace(/\|/g, '/') + ' |').join('\n') + '\n';
+    rows.map(([a, b]) => '| ' + a + ' | ' + String(b).replace(/\|/g, '/') + ' |').join('\n') + '\n' +
+    (models.length ? '\n#### לפי דגם מכשיר\n\n| דגם | מכשירים | פתיחות | לחיצות | תגובה ממוצעת | איטיות | תקיעות | שגיאות |\n|---|---|---|---|---|---|---|---|\n' +
+      models.map((m) => '| ' + m.model.replace(/\|/g, '/') + ' | ' + m.devices + ' | ' + m.sessions + ' | ' + m.keyPresses + ' | ' +
+        (m.avgMs == null ? '-' : m.avgMs + ' מ"ש') + ' | ' + m.slowCount + ' | ' + m.stuckCount + ' | ' +
+        (m.errorCount ? m.errorCount + ' (' + m.errors.map(([k]) => k.replace(/\|/g, '/').slice(0, 50)).join('; ') + ')' : 0) + ' |').join('\n') + '\n' : '');
 }
 
 export default async function handler(req, res) {
@@ -91,7 +117,8 @@ export default async function handler(req, res) {
   const results = await redis(dates.map((d) => ['LRANGE', dayKey(d), 0, -1]));
   const rows = [].concat(...results.map((x) => x || []));
   const r = summarize(rows, from);
-  if (req.query && req.query.format === 'json') return res.status(200).json({ hours, ...r });
+  const models = byModel(rows, from);
+  if (req.query && req.query.format === 'json') return res.status(200).json({ hours, ...r, models });
   res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-  return res.status(200).send(toMarkdown(r, hours));
+  return res.status(200).send(toMarkdown(r, hours, models));
 }

@@ -1,5 +1,5 @@
 // יומן אבחון של האפליקציה בטלוויזיה.
-// POST {lines:[...], ver?, dev?} - האפליקציה שולחת שורות (שמות מקשים, כפתור מסומן, זמני תגובה, שגיאות).
+// POST {lines:[...], ver?, dev?, model?}  (model = דגם המכשיר, למשל Sony BRAVIA) - האפליקציה שולחת שורות (שמות מקשים, כפתור מסומן, זמני תגובה, שגיאות).
 //   כל שורה נשמרת במאגר הקבוע (Upstash Redis) לפי תאריך בישראל, ל-8 ימים, וגם בזיכרון הזמני (300 אחרונות).
 // GET - מחזיר את השורות האחרונות כטקסט (מהמאגר הקבוע אם יש, אחרת מהזיכרון הזמני).
 import { hasStore, redis, ilDate, dayKey, KEEP_SECONDS } from '../lib/store.js';
@@ -31,8 +31,9 @@ export default async function handler(req, res) {
   if (JSON.stringify(body).length > MAX_BYTES) return res.status(413).send('too large');
   const now = new Date();
   const iso = now.toISOString().slice(0, 19) + 'Z';
-  const ver = clean(body.ver, 20), dev = clean(body.dev, 40);
-  // צורת שורה במאגר: זמן|גרסה|מכשיר|טקסט
+  const ver = clean(body.ver, 20), model = clean(body.model, 60).replace(/@/g, ' ');
+  const dev = clean(body.dev, 40).replace(/@/g, '') + (model ? '@' + model : '');
+  // צורת שורה במאגר: זמן|גרסה|מכשיר@דגם|טקסט
   const stored = lines.map((l) => iso + '|' + ver + '|' + dev + '|' + String(l).replace(/[\r\n]+/g, ' ').slice(0, 1000));
   for (const l of lines) {
     const line = iso.slice(11, 19) + ' ' + String(l).slice(0, 1000);
