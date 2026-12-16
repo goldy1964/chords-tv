@@ -8,6 +8,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.JavascriptInterface;
 import android.view.WindowManager;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -31,6 +33,49 @@ public class MainActivity extends Activity {
     private String tvScript = "";
     private long lastBackPress = 0;
     private boolean showingError = false;
+    // האם המשתמש נמצא עכשיו ב"מצב הקלדה" בתיבת החיפוש (מתעדכן מתוך tv.js)
+    private volatile boolean editing = false;
+
+    /** "חלון הדפדפן" שלנו: תופס את כפתור "חזור" עוד לפני שהמקלדת על המסך בולעת אותו. */
+    private class TvWebView extends WebView {
+        TvWebView() { super(MainActivity.this); }
+
+        @Override
+        public boolean dispatchKeyEventPreIme(KeyEvent event) {
+            if (editing && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                if (event.getAction() == KeyEvent.ACTION_UP) {
+                    endEditing();
+                }
+                return true;
+            }
+            return super.dispatchKeyEventPreIme(event);
+        }
+    }
+
+    /** גשר קטן שדרכו tv.js מבקש לפתוח או לסגור את המקלדת. */
+    private class Bridge {
+        @JavascriptInterface
+        public void setEditing(boolean on) {
+            editing = on;
+            runOnUiThread(() -> {
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm == null) return;
+                if (on) {
+                    web.requestFocus();
+                    imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT);
+                } else {
+                    imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+                }
+            });
+        }
+    }
+
+    private void endEditing() {
+        editing = false;
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+        web.evaluateJavascript("window.__chordsTvEndEdit && window.__chordsTvEndEdit()", null);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,7 +88,8 @@ public class MainActivity extends Activity {
 
         tvScript = readAsset("tv.js");
 
-        web = new WebView(this);
+        web = new TvWebView();
+        web.addJavascriptInterface(new Bridge(), "ChordsTvApp");
         web.setBackgroundColor(Color.parseColor("#121214"));
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);

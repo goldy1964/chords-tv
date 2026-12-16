@@ -17,7 +17,8 @@
   style.textContent =
     'html.tv-keys :focus{outline:4px solid #ffb340 !important;outline-offset:3px !important;' +
     'box-shadow:0 0 0 8px rgba(255,179,64,.28) !important;border-radius:10px;}' +
-    'html.tv-keys input:focus{outline-offset:0 !important;}';
+    'html.tv-keys input:focus{outline-offset:0 !important;}' +
+    'html.tv-editing :focus{outline-color:#4fc3f7 !important;box-shadow:0 0 0 8px rgba(79,195,247,.3) !important;}';
   (document.head || document.documentElement).appendChild(style);
 
   var root = document.documentElement;
@@ -174,11 +175,47 @@
 
   var DIRS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
+  // ---------- מצב הקלדה בתיבת טקסט ----------
+  // רגיל ("מצב ניווט"): החצים זזים בין כפתורים גם כשהסימון על תיבת החיפוש.
+  // אישור (OK) על התיבה = "מצב הקלדה": המקלדת נפתחת והחצים ימינה/שמאלה זזים בתוך הטקסט.
+  // חזור / Esc / חץ למעלה-למטה / סיום חיפוש = יציאה ממצב הקלדה.
+  var editing = false;
+  function isText(el) {
+    if (!el) return false;
+    if (el.tagName === 'TEXTAREA') return true;
+    if (el.tagName !== 'INPUT') return false;
+    return /^(text|search|email|url|number|password|tel|)$/.test((el.getAttribute('type') || '').toLowerCase());
+  }
+  function setEditing(v) {
+    editing = v;
+    root.classList.toggle('tv-editing', v);
+    try { if (window.ChordsTvApp) window.ChordsTvApp.setEditing(v); } catch (err) { }
+  }
+  window.__chordsTvIsEditing = function () { return editing; };
+  window.__chordsTvEndEdit = function () { if (editing) setEditing(false); return true; };
+  document.addEventListener('focusout', function (e) { if (editing && isText(e.target)) setEditing(false); }, true);
+  // במגע (טלפון) לחיצה על התיבה נכנסת ישר להקלדה
+  document.addEventListener('pointerdown', function (e) { if (isText(e.target)) editing = true; }, true);
+
   window.addEventListener('keydown', function (e) {
     var dir = DIRS[e.key];
     var active = document.activeElement;
     var hasFocus = active && active !== document.body && active.matches && active.matches(SELECTOR) && isVisible(active);
 
+    // תיבת טקסט מסומנת
+    if (hasFocus && isText(active)) {
+      if (e.key === 'Enter') {
+        if (!editing) { e.preventDefault(); e.stopPropagation(); setEditing(true); return; }
+        // במצב הקלדה: אישור = חיפוש. נותנים לאתר לחפש, ויוצאים ממצב הקלדה.
+        setTimeout(function () { setEditing(false); }, 50);
+        return;
+      }
+      if (editing && (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack')) {
+        e.preventDefault(); e.stopPropagation(); setEditing(false); return;
+      }
+      if (editing && (dir === 'left' || dir === 'right')) return; // הזזת הסמן בתוך הטקסט
+      if (editing && (dir === 'up' || dir === 'down')) setEditing(false);
+    }
     if ((e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') && window.__chordsTvBack) {
       e.preventDefault();
       window.__chordsTvBack();
@@ -194,7 +231,6 @@
     if (!dir) return;
 
     // בתוך תיבת טקסט: חיצים ימינה/שמאלה מזיזים את הסמן בטקסט
-    if (hasFocus && /^(INPUT|TEXTAREA)$/.test(active.tagName) && (dir === 'left' || dir === 'right') && active.value) return;
     if (hasFocus && active.tagName === 'SELECT') return;
 
     e.preventDefault();
@@ -227,6 +263,8 @@
 
   // ---------- 4. כפתור "חזור" בשלט ----------
   window.__chordsTvBack = function () {
+    // במצב הקלדה: "חזור" רק יוצא מההקלדה, והסימון נשאר על התיבה
+    if (editing) { setEditing(false); return true; }
     // א. תפריט או חלון פתוח? סוגרים אותו.
     var closers = Array.prototype.filter.call(document.querySelectorAll('button,[role=button],[tabindex]'), function (b) {
       var t = (b.textContent || '').trim();
