@@ -1,7 +1,6 @@
 {
-  "functions": { "api/site.js": { "includeFiles": "live-search.js" } },
   "rewrites": [
     { "source": "/", "destination": "/api/site?path=" },
-    { "source": "/:path((?!api/).*)", "destination": "/api/site?path=:path" }
+    { "source": "/:path((?!api/|live-search\\.js).*)", "destination": "/api/site?path=:path" }
   ]
 }

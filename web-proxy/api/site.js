@@ -1,13 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 // מציג את אתר האקורדים המקורי (מ-Firebase) דרך הכתובת שלנו ב-Vercel,
 // ומחליף בקוד שלו את כתובת השרת המתווך הישן והחסום בשרת החדש שלנו (/api/proxy).
 const ORIGIN = 'https://chords-app-db8b6.web.app';
 const OLD_PROXY = 'https://chords-proxy.tommer1999.workers.dev';
 const NEW_PROXY = '/api/proxy';
-// תוספת שלנו לאתר: חיפוש תוך כדי הקלדה (הקוד עצמו ב-live-search.js)
-let LIVE_SEARCH = '';
-try { LIVE_SEARCH = '<script>' + readFileSync(join(process.cwd(), 'live-search.js'), 'utf8') + '</script>'; } catch { /* בלי התוספת, האתר עדיין עובד */ }
+// תוספת שלנו לאתר: חיפוש תוך כדי הקלדה (הקוד עצמו בקובץ live-search.js)
+const LIVE_SEARCH = '<script src="/live-search.js" defer></script>';
 
 export default async function handler(req, res) {
   const path = '/' + String(req.query.path || '');
