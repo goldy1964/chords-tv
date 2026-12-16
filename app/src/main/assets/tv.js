@@ -396,6 +396,13 @@
     // מהירות הגלילה האוטומטית: באתר כל לחיצה משנה רק 2 פעימות לדקה - לא מורגש.
     // בשלט, לחיצה אחת על "האץ"/"האט" = 5 לחיצות (10 פעימות), כדי שהשינוי ייראה מיד.
     var lbl = (a.getAttribute('aria-label') || a.textContent || '').trim();
+    // "חיפוש" בתפריט הצדדי: האתר חוזר למסך הבית אבל לא מעביר לתיבת החיפוש - עושים זאת אנחנו
+    if (a.classList && a.classList.contains('menu-item') && /חיפוש/.test(lbl)) {
+      setTimeout(function () {
+        var inp = [].slice.call(document.querySelectorAll('input')).filter(function (x) { return isText(x) && isVisible(x); })[0];
+        if (inp) { inp.focus({ preventScroll: true }); setEditing(true); }
+      }, 450);
+    }
     if (lbl === 'האץ' || lbl === 'האט') {
       for (var k = 1; k < 5; k++) setTimeout(function () {
         var same = [].slice.call(document.querySelectorAll('button')).filter(function (b) {
@@ -469,7 +476,7 @@
   }
   if (!window.__chordsTvStarted) {
     window.__chordsTvStarted = true;
-    autoLog('START tv.js v13 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+    autoLog('START tv.js v14 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
       ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
@@ -499,7 +506,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v13 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v14 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
