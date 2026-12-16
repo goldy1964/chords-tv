@@ -15,8 +15,8 @@
   // ---------- 1. עיצוב הסימון ----------
   var style = document.createElement('style');
   style.textContent =
-    'html.tv-keys :focus{outline:4px solid #ffb340 !important;outline-offset:3px !important;' +
-    'box-shadow:0 0 0 8px rgba(255,179,64,.28) !important;border-radius:10px;}' +
+    'html.tv-keys :focus{outline:4px solid #ffb340 !important;outline-offset:-4px !important;' +
+    'box-shadow:inset 0 0 0 100vmax rgba(255,179,64,.22) !important;border-radius:10px;}' +
     'html.tv-keys input:focus{outline-offset:0 !important;}' +
     'html.tv-keys *{scroll-margin-top:90px;scroll-margin-bottom:50px;}' +
     'html.tv-editing :focus{outline-color:#4fc3f7 !important;box-shadow:0 0 0 8px rgba(79,195,247,.3) !important;}';
@@ -343,7 +343,21 @@
     if (isText(a)) { if (!editing) setEditing(true); return; }
     if (a.tagName === 'SELECT') return;
     focusNewPanel();
+    var r = a.getBoundingClientRect();
     a.click();
+    // האתר מצייר את הכפתור מחדש אחרי הלחיצה, והסימון "נופל". מחזירים אותו לאותו כפתור,
+    // כדי שהלחיצה הבאה תעבוד מיד (לחיצה אחת = פעולה אחת).
+    [30, 120, 300].forEach(function (t) {
+      setTimeout(function () {
+        var cur = document.activeElement;
+        if (cur && cur !== document.body && cur !== document.documentElement && isVisible(cur)) return;
+        var best = null;
+        var near = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (near && near.closest) best = near.closest(SELECTOR);
+        if (!best || !isVisible(best)) best = nearestTo({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+        if (best) best.focus({ preventScroll: true });
+      }, t);
+    });
   }
 
   // מסך אבחון: כפתור 0 בשלט מדליק/מכבה
@@ -408,7 +422,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v6 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v7 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');

@@ -187,7 +187,9 @@ public class MainActivity extends Activity {
 
     private boolean isTv() {
         UiModeManager m = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
-        return m != null && m.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        if (m != null && m.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) return true;
+        // חלק מהטלוויזיות (וסטרימרים) לא מדווחות "מצב טלוויזיה" - בודקים גם תמיכה בממשק טלוויזיה
+        return getPackageManager().hasSystemFeature("android.software.leanback");
     }
 
     private void showOffline() {
@@ -217,7 +219,14 @@ public class MainActivity extends Activity {
 
         // כפתור "חזור" בשלט (וגם Esc במקלדת)
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
-            if (event.getRepeatCount() == 0) handleBack();
+            if (event.getRepeatCount() == 0) {
+                // שלוש לחיצות מהירות על "חזור" (תוך 2.5 שניות) = יציאה מהאפליקציה, מכל מסך
+                long now = SystemClock.uptimeMillis();
+                backTimes[backIdx++ % 3] = now;
+                long oldest = Math.min(backTimes[0], Math.min(backTimes[1], backTimes[2]));
+                if (oldest > 0 && now - oldest < 2500) { exitApp(); return true; }
+                handleBack();
+            }
             // לחיצה ארוכה על "חזור" = יציאה מיידית מהאפליקציה, מכל מקום
             else if (event.getRepeatCount() == 3) exitApp();
             return true;
@@ -310,6 +319,8 @@ public class MainActivity extends Activity {
 
     /** יציאה מלאה: סוגרים את המסך, מוחקים מרשימת האפליקציות האחרונות, ועוצרים את התהליך. */
     private int routedDown = -1;
+    private final long[] backTimes = new long[3];
+    private int backIdx = 0;
 
     /** איזה מקש של השלט הוא חץ / OK, ובאיזה שם הקוד באתר מכיר אותו. */
     private static String navKeyFor(int code) {
@@ -338,6 +349,13 @@ public class MainActivity extends Activity {
         if (isTv() && !Updater.busy && !isChangingConfigurations()) {
             exitApp();
         }
+    }
+
+    // כפתור הבית בשלט: אנדרואיד מודיע שהמשתמש עוזב - סוגרים את האפליקציה לגמרי
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (isTv() && !Updater.busy) exitApp();
     }
 
     @Override
