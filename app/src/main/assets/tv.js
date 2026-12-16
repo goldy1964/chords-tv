@@ -80,6 +80,10 @@
   function isVisible(el) {
     var r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
+    // מחוץ למסך לצדדים (למשל תפריט צדדי סגור שמוסתר מימין) - לא נחשב
+    var inX = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
+    if (inX < r.width / 2) return false;
+    if (el.closest('[aria-hidden="true"],[inert]')) return false;
     var cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false;
     // מוסתר מאחורי משהו אחר (למשל מאחורי תפריט פתוח)?
@@ -91,8 +95,12 @@
     return true;
   }
 
+  // אקורדים בתוך מילות השיר לא משתתפים בניווט, כדי שהחצים יעברו ישר לכפתורים ולגלילה
+  var SKIP = '.chord-tap';
   function candidates() {
-    return Array.prototype.filter.call(document.querySelectorAll(SELECTOR), isVisible);
+    return Array.prototype.filter.call(document.querySelectorAll(SELECTOR), function (el) {
+      return !el.matches(SKIP) && isVisible(el);
+    });
   }
 
   function center(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
