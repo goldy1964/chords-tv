@@ -15,9 +15,10 @@
   // ---------- 1. עיצוב הסימון ----------
   var style = document.createElement('style');
   style.textContent =
-    'html.tv-keys :focus{outline:4px solid #ffb340 !important;outline-offset:3px !important;' +
-    'box-shadow:0 0 0 8px rgba(255,179,64,.28) !important;border-radius:10px;}' +
+    'html.tv-keys :focus{outline:4px solid #ffb340 !important;outline-offset:-3px !important;' +
+    'border-radius:10px;}' +
     'html.tv-keys input:focus{outline-offset:0 !important;}' +
+    'html.tv-keys *{scroll-margin-top:90px;scroll-margin-bottom:50px;}' +
     'html.tv-editing :focus{outline-color:#4fc3f7 !important;box-shadow:0 0 0 8px rgba(79,195,247,.3) !important;}';
   (document.head || document.documentElement).appendChild(style);
 
@@ -60,7 +61,7 @@
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
       if (el.getAttribute('data-tv-made')) continue;
-      if (el.matches(NATIVE) || el.closest('a[href],button')) continue;
+      if (el.matches(NATIVE) || el.closest('a[href],button,.song-body')) continue;
       // רכיב שכבר נבדק ולא היה לחיץ - נבדוק שוב רק אם השתנה (React מוסיף לחיצות אחרי הטעינה)
       if (seen.has(el) && !hasReactClick(el)) continue;
       seen.add(el);
@@ -226,7 +227,8 @@
       if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 10) { target = el; break; }
       el = el.parentElement;
     }
-    target.scrollBy({ top: amount, behavior: 'smooth' });
+    // גלילה מיידית (בלי אנימציה) - מהירה גם בטלוויזיה איטית, וגם כשמחזיקים את החץ לחוץ
+    target.scrollBy({ top: amount, behavior: 'auto' });
   }
   window.__chordsTvScroll = function (pages) { scrollPage(innerHeight * 0.6 * pages); };
 
@@ -290,12 +292,17 @@
     if (el.tagName !== 'INPUT') return false;
     return /^(text|search|email|url|number|password|tel|)$/.test((el.getAttribute('type') || '').toLowerCase());
   }
+  // המקלדת שעל המסך נפתחת רק ב"מצב הקלדה" (אחרי OK), ולא כשהסימון רק עובר על התיבה
   function setEditing(v) {
     editing = v;
     root.classList.toggle('tv-editing', v);
+    var a = document.activeElement;
+    if (isText(a)) a.removeAttribute('inputmode');
     try { if (window.ChordsTvApp) window.ChordsTvApp.setEditing(v); } catch (err) { }
   }
   window.__chordsTvIsEditing = function () { return editing; };
+  window.__chordsTvMarkEditing = function () { editing = true; root.classList.add('tv-editing'); };
+  window.__chordsTvStartEdit = function () { if (isText(document.activeElement)) setEditing(true); };
   // מודיעים לאפליקציה מתי הסימון על תיבת טקסט, כדי שתעביר אלינו את החצים למעלה/למטה
   function reportTextFocus() {
     try { if (window.ChordsTvApp) window.ChordsTvApp.setTextFocus(isText(document.activeElement)); } catch (err) { }
@@ -326,8 +333,26 @@
     if (!ok) { var f = (lastRect && nearestTo(lastRect)) || firstOnScreen(); if (f) focusEl(f); return; }
     if (isText(a)) { if (!editing) setEditing(true); return; }
     if (a.tagName === 'SELECT') return;
-    focusNewPanel();
+    // בתוך מסך השיר (טורים, טרנספוז, גופן, גלילה) לא נפתחים תפריטים - מדלגים על החיפוש
+    // אחרי תפריט חדש, שמכביד על הטלוויזיה בזמן שהאתר מצייר מחדש את השיר
+    var inSong = a.closest && a.closest('.song-page') &&
+      !/▾|פלייליסט/.test(a.textContent || '');
+    if (!inSong) focusNewPanel();
+    var r = a.getBoundingClientRect();
     a.click();
+    // האתר מצייר את הכפתור מחדש אחרי הלחיצה, והסימון "נופל". מחזירים אותו לאותו כפתור,
+    // כדי שהלחיצה הבאה תעבוד מיד (לחיצה אחת = פעולה אחת).
+    (inSong ? [0, 200] : [30, 120, 300]).forEach(function (t) {
+      setTimeout(function () {
+        var cur = document.activeElement;
+        if (cur && cur !== document.body && cur !== document.documentElement && isVisible(cur)) return;
+        var best = null;
+        var near = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (near && near.closest) best = near.closest(SELECTOR);
+        if (!best || !isVisible(best)) best = nearestTo({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+        if (best) best.focus({ preventScroll: true });
+      }, t);
+    });
   }
 
   // מסך אבחון: כפתור 0 בשלט מדליק/מכבה
@@ -342,8 +367,36 @@
     }
     dbg.style.display = dbgOn ? 'block' : 'none';
     showDebug('-');
+    if (dbgOn) logLine('=== debug ON === ' + debugText('-').replace(/\n/g, ' | ') + ' | UA: ' + navigator.userAgent);
+    else { logBuf.push('=== debug OFF ==='); flushLog(); }
   };
+  // ---------- שליחת האבחון לאתר (במקום לצלם את המסך) ----------
+  // כשמסך האבחון דלוק, כל לחיצה נרשמת ונשלחת כל 2 שניות ל-/api/log באתר ב-Vercel.
+  // נשלחים רק שמות מקשים, שמות כפתורים, גדלים ושגיאות - בלי מידע אישי.
+  var logBuf = [], logTimer = null, logSeq = 0;
+  function logLine(text) {
+    if (!dbgOn) return;
+    logSeq++;
+    logBuf.push(new Date().toISOString().slice(11, 23) + ' #' + logSeq + ' ' + text);
+    if (!logTimer) logTimer = setTimeout(flushLog, 2000);
+  }
+  function flushLog() {
+    logTimer = null;
+    if (!logBuf.length) return;
+    var lines = logBuf.splice(0, 60);
+    try {
+      fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lines: lines }), keepalive: true }).catch(function () { });
+    } catch (err) { }
+    if (logBuf.length) logTimer = setTimeout(flushLog, 500);
+  }
+  window.__chordsTvLog = logLine;
+
   function showDebug(key) {
+    if (dbgOn && key !== '-') {
+      // רושמים את המצב רגע אחרי הפעולה (אחרי שהסימון זז)
+      setTimeout(function () { logLine(debugText(key).replace(/\n/g, ' | ')); }, 350);
+    }
     if (!dbgOn || !dbg) return;
     var a = document.activeElement, d = 'none';
     if (a && a !== document.body) {
@@ -352,7 +405,25 @@
         ' "' + ((a.getAttribute('aria-label') || a.textContent || a.value || '') + '').trim().slice(0, 20) + '" @' + Math.round(r.left) + ',' + Math.round(r.top);
     }
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
-    dbg.textContent = 'tv.js v3 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight +
+    dbg.textContent = debugText(key);
+  }
+  function debugText(key) {
+    var a = document.activeElement, d = 'none';
+    if (a && a !== document.body) {
+      var r = a.getBoundingClientRect();
+      d = a.tagName.toLowerCase() + (a.className && typeof a.className === 'string' ? '.' + a.className.split(' ')[0] : '') +
+        ' "' + ((a.getAttribute('aria-label') || a.textContent || a.value || '') + '').trim().slice(0, 20) + '" @' + Math.round(r.left) + ',' + Math.round(r.top);
+    }
+    var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
+    var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
+      document.querySelector('.pl-view') ? 'playlists' : 'home';
+    return 'tv.js v9 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+      ' | scrollY: ' + Math.round(scrollY) +
+      '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
+      (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
+  }
+  function unusedOldDebug(key, d, cv) {
+    return 'tv.js v3 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '');
   }
@@ -369,7 +440,8 @@
     // תיבת טקסט מסומנת
     if (hasFocus && isText(active)) {
       if (e.key === 'Enter') {
-        if (!editing) { e.preventDefault(); e.stopPropagation(); setEditing(true); return; }
+        // לא חוסמים את הלחיצה: הטלוויזיה עצמה פותחת את המקלדת שעל המסך
+        if (!editing) { setEditing(true); return; }
         // במצב הקלדה: אישור = חיפוש. נותנים לאתר לחפש, ויוצאים ממצב הקלדה.
         setTimeout(function () { setEditing(false); }, 50);
         return;
@@ -413,7 +485,7 @@
     }
     if (!hasFocus) {
       var first = firstOnScreen();
-      if (first) focusEl(first); else if (dir === 'up' || dir === 'down') scrollPage(dir === 'down' ? innerHeight * 0.6 : -innerHeight * 0.6);
+      if (first) focusEl(first); else if (dir === 'up' || dir === 'down') scrollPage(dir === 'down' ? innerHeight * 0.7 : -innerHeight * 0.7);
       return;
     }
 
@@ -427,7 +499,7 @@
       if (!tooFar) { focusEl(next); return; }
     }
     if (dir === 'down' || dir === 'up') {
-      scrollPage(dir === 'down' ? innerHeight * 0.6 : -innerHeight * 0.6);
+      scrollPage(dir === 'down' ? innerHeight * 0.7 : -innerHeight * 0.7);
       // אחרי הגלילה: אם הכפתור המסומן יצא מהמסך, מסמנים כפתור שנראה עכשיו
       setTimeout(function () {
         var a = document.activeElement, r = a && a.getBoundingClientRect && a.getBoundingClientRect();
@@ -441,6 +513,7 @@
 
   // ---------- 4. כפתור "חזור" בשלט ----------
   window.__chordsTvBack = function () {
+    if (dbgOn) setTimeout(function () { logLine(debugText('Back').replace(/\n/g, ' | ')); }, 400);
     // במצב הקלדה: "חזור" רק יוצא מההקלדה, והסימון נשאר על התיבה
     if (editing) { setEditing(false); return true; }
     // א. תפריט או חלון פתוח? סוגרים אותו.
