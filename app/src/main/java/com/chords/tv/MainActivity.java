@@ -149,6 +149,18 @@ public class MainActivity extends Activity {
             }
         });
 
+        // כשהמקלדת על המסך נסגרת (בכל דרך שהיא) - יוצאים ממצב הקלדה, כדי שהחצים יחזרו לנווט
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            web.setOnApplyWindowInsetsListener((v, insets) -> {
+                boolean imeVisible = insets.isVisible(android.view.WindowInsets.Type.ime());
+                if (!imeVisible && editing) {
+                    editing = false;
+                    web.evaluateJavascript("window.__chordsTvEndEdit && window.__chordsTvEndEdit()", null);
+                }
+                return v.onApplyWindowInsets(insets);
+            });
+        }
+
         setContentView(web);
         web.requestFocus();
 

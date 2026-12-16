@@ -100,10 +100,10 @@
   // בחירת הכפתור הבא בכיוון החץ.
   // סבב ראשון "קפדני" (הכפתור כולו בכיוון החץ), ואם אין - סבב "סלחני" לפי מרכז הכפתור.
   // כך גם חץ למטה עובד כשהכפתורים לא מסודרים בדיוק בשורות.
-  function pickNext(cur, dir) {
+  function pickNext(cur, dir, strictOnly) {
     var cr = cur.getBoundingClientRect(), c = center(cr);
     var list = candidates();
-    for (var pass = 0; pass < 2; pass++) {
+    for (var pass = 0; pass < (strictOnly ? 1 : 2); pass++) {
       var best = null, bestScore = Infinity;
       for (var i = 0; i < list.length; i++) {
         var el = list[i];
@@ -271,16 +271,23 @@
     e.preventDefault();
     e.stopPropagation();
 
+    // תוצאות חדשות (למשל חיפוש תוך כדי הקלדה) - מוודאים מיד שהן ניתנות לבחירה, בלי לחכות
+    makeClickablesFocusable();
+    var fromText = hasFocus && isText(active);
+
     if (!hasFocus) {
       var first = firstOnScreen();
       if (first) focusEl(first); else if (dir === 'up' || dir === 'down') scrollPage(dir === 'down' ? innerHeight * 0.6 : -innerHeight * 0.6);
       return;
     }
 
-    var next = pickNext(active, dir);
+    // מתיבת החיפוש למעלה/למטה: רק למה שבאמת מתחתיה/מעליה (התוצאות), לא לכפתור שלידה
+    var next = pickNext(active, dir, fromText && (dir === 'up' || dir === 'down'));
+    if (!next && fromText) return; // התוצאות עוד לא הגיעו - נשארים בתיבה
     if (next) {
       var r = next.getBoundingClientRect();
-      var tooFar = (dir === 'down' && r.top > innerHeight * 1.3) || (dir === 'up' && r.bottom < -innerHeight * 0.3);
+      // מתיבת החיפוש תמיד קופצים לתוצאה, גם אם היא רחוקה (המקלדת על המסך מקטינה את החלון)
+      var tooFar = !fromText && ((dir === 'down' && r.top > innerHeight * 1.3) || (dir === 'up' && r.bottom < -innerHeight * 0.3));
       if (!tooFar) { focusEl(next); return; }
     }
     if (dir === 'down' || dir === 'up') {
