@@ -432,7 +432,7 @@
     }
     // האתר מצייר את הכפתור מחדש אחרי הלחיצה, והסימון "נופל". מחזירים אותו לאותו כפתור,
     // כדי שהלחיצה הבאה תעבוד מיד (לחיצה אחת = פעולה אחת).
-    (inSong ? [0, 200] : [30, 120, 300]).forEach(function (t) {
+    (inSong ? [0, 200] : [30, 120, 300, 800, 1500]).forEach(function (t) {
       setTimeout(function () {
         var cur = document.activeElement;
         if (cur && cur !== document.body && cur !== document.documentElement && isVisible(cur) && !isBig(cur)) return;
@@ -475,6 +475,8 @@
   } catch (err) { }
   var appVer = '?';
   try { if (window.ChordsTvApp && window.ChordsTvApp.version) appVer = 'v' + window.ChordsTvApp.version(); } catch (err) { }
+  var devModel = '';
+  try { if (window.ChordsTvApp && window.ChordsTvApp.model) devModel = window.ChordsTvApp.model(); } catch (err) { }
   function pushLine(text) {
     logSeq++;
     logBuf.push(new Date().toISOString().slice(11, 23) + ' #' + logSeq + ' ' + text);
@@ -489,13 +491,13 @@
     var lines = logBuf.splice(0, 60);
     try {
       fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ver: appVer, dev: devId, lines: lines }), keepalive: true }).catch(function () { });
+        body: JSON.stringify({ ver: appVer, dev: devId, model: devModel, lines: lines }), keepalive: true }).catch(function () { });
     } catch (err) { }
     if (logBuf.length) logTimer = setTimeout(flushLog, 1000);
   }
   if (!window.__chordsTvStarted) {
     window.__chordsTvStarted = true;
-    autoLog('START tv.js v16 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+    autoLog('START tv.js v17 app=' + appVer + ' model=' + devModel + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
       ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
@@ -525,7 +527,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v16 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v17 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');

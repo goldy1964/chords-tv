@@ -156,6 +156,9 @@ public class MainActivity extends Activity {
 
         // מאפשר חלונות אישור של האתר (למשל "למחוק את הפלייליסט?")
         web.setWebChromeClient(new WebChromeClient());
+        // אנדרואיד מצייר מסגרת הדגשה גדולה סביב כל חלון הדפדפן כשאף כפתור בדף לא מסומן -
+        // זה "הריבוע הצהוב הגדול". מכבים אותה; את הסימון בדף מצייר הקוד שלנו.
+        if (android.os.Build.VERSION.SDK_INT >= 26) web.setDefaultFocusHighlightEnabled(false);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
