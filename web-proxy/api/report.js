@@ -87,11 +87,11 @@ export function byModel(rows, fromMs) {
   for (const row of rows) {
     const p = row.split('|'); if (p.length < 4) continue;
     const [dev, model] = p[2].split('@');
-    const m = model || devModel[dev || '?'] || 'דגם לא ידוע';
+    const m = (model || devModel[dev || '?'] || 'דגם לא ידוע').replace(/\s{2,}/g, ', ');
     (groups[m] = groups[m] || []).push(row);
   }
   return Object.entries(groups).map(([model, g]) => ({ model, ...summarize(g, fromMs) }))
-    .filter((x) => x.lines).sort((a, b) => b.lines - a.lines);
+    .filter((x) => x.sessions || x.keyPresses || x.scroll.samples || x.errorCount).sort((a, b) => b.lines - a.lines);
 }
 
 const SCREEN_HE = { home: 'בית', results: 'תוצאות חיפוש', song: 'שיר', playlists: 'רשימות' };
