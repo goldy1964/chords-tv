@@ -30,7 +30,8 @@ import java.io.InputStream;
  */
 public class MainActivity extends Activity {
 
-    private static final String SITE = "https://chords-app-db8b6.web.app/";
+    // כתובת האתר: העותק ב-Vercel, שבו החיפוש עובר דרך שרת מתווך חדש שלא חסום
+    private static final String SITE = "https://chords-proxy.vercel.app/";
 
     private WebView web;
     private String tvScript = "";
