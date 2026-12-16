@@ -392,7 +392,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v4 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v5 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
@@ -415,7 +415,8 @@
     // תיבת טקסט מסומנת
     if (hasFocus && isText(active)) {
       if (e.key === 'Enter') {
-        if (!editing) { e.preventDefault(); e.stopPropagation(); setEditing(true); return; }
+        // לא חוסמים את הלחיצה: הטלוויזיה עצמה פותחת את המקלדת שעל המסך
+        if (!editing) { setEditing(true); return; }
         // במצב הקלדה: אישור = חיפוש. נותנים לאתר לחפש, ויוצאים ממצב הקלדה.
         setTimeout(function () { setEditing(false); }, 50);
         return;

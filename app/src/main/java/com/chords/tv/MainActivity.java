@@ -112,7 +112,9 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
-        // (בלי הגדלת טקסט: היא גרמה לאתר לצאת מגבולות המסך בטלוויזיה. יש באתר כפתורי A+ / A-)
+        // גודל טקסט קבוע 100%: בטלוויזיות רבות "גודל הגופן" של המערכת מוגדל,
+        // וזה גרם לאתר לצאת מגבולות המסך. להגדלה יש באתר כפתורי A+ / A-.
+        s.setTextZoom(100);
 
         // החיפוש: בקשות לשרת המתווך נעשות ישירות מהמכשיר (ראו ProxyBypass)
         if (android.os.Build.VERSION.SDK_INT >= 24) {
@@ -204,6 +206,7 @@ public class MainActivity extends Activity {
             if (c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_ESCAPE) return true;
             // שחרור של מקש שהעברנו בעצמנו - לא שולחים לחלון הדפדפן
             if (c == routedDown) { routedDown = -1; return true; }
+            if (textFocus && (c == KeyEvent.KEYCODE_DPAD_CENTER || c == KeyEvent.KEYCODE_ENTER || c == KeyEvent.KEYCODE_NUMPAD_ENTER)) return super.dispatchKeyEvent(event);
             if (navKeyFor(c) != null && !(textFocus && editing)) return true;
             return super.dispatchKeyEvent(event);
         }
@@ -228,7 +231,12 @@ public class MainActivity extends Activity {
         if (navKey != null) {
             boolean isOk = "Enter".equals(navKey);
             // בזמן הקלדה: ימינה/שמאלה מזיזים את הסמן בטקסט, ו-OK שולח את החיפוש - כרגיל
-            if (textFocus && editing && (isOk || "ArrowLeft".equals(navKey) || "ArrowRight".equals(navKey))) {
+            // OK על תיבת החיפוש: הטלוויזיה עצמה פותחת את המקלדת שעל המסך
+            if (textFocus && isOk) {
+                editing = true;
+                return super.dispatchKeyEvent(event);
+            }
+            if (textFocus && editing && ("ArrowLeft".equals(navKey) || "ArrowRight".equals(navKey))) {
                 return super.dispatchKeyEvent(event);
             }
             if (editing && !isOk) {
