@@ -19,7 +19,7 @@
     'border-radius:10px;}' +
     'html.tv-keys input:focus{outline-offset:0 !important;}' +
     'html.tv-keys *{scroll-margin-top:90px;scroll-margin-bottom:50px;}' +
-    'html.tv-editing :focus{outline-color:#4fc3f7 !important;box-shadow:0 0 0 8px rgba(79,195,247,.3) !important;}';
+    'html.tv-editing :focus{outline-color:#4fc3f7 !important;}';
   (document.head || document.documentElement).appendChild(style);
 
   var root = document.documentElement;
@@ -57,9 +57,16 @@
   }
 
   function makeClickablesFocusable() {
-    var all = document.body ? document.body.getElementsByTagName('*') : [];
-    for (var i = 0; i < all.length; i++) {
-      var el = all[i];
+    if (!document.body) return;
+    // סורקים את הדף בלי להיכנס לתוך מילות השיר והאקורדים (אלפי רכיבים) - חוסך עבודה לסטרימר חלש
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: function (n) {
+        var c = n.classList;
+        return c && (c.contains('song-body') || c.contains('tv-debug')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var el;
+    while ((el = walker.nextNode())) {
       if (el.getAttribute('data-tv-made')) continue;
       if (el.matches(NATIVE) || el.closest('a[href],button,.song-body')) continue;
       // רכיב שכבר נבדק ולא היה לחיץ - נבדוק שוב רק אם השתנה (React מוסיף לחיצות אחרי הטעינה)
@@ -74,7 +81,7 @@
   var pending = null;
   new MutationObserver(function () {
     if (pending) return;
-    pending = setTimeout(function () { pending = null; makeClickablesFocusable(); addExitItem(); }, 250);
+    pending = setTimeout(function () { pending = null; makeClickablesFocusable(); addExitItem(); }, 400);
   }).observe(document.documentElement, { childList: true, subtree: true });
   makeClickablesFocusable();
 
@@ -128,8 +135,15 @@
       // רקע כהה שמכסה את כל המסך מאחורי תפריט פתוח - לא כפתור
       var r = el.getBoundingClientRect();
       if (r.width > innerWidth * 0.8 && r.height > innerHeight * 0.8 && el.getAttribute('data-tv-made')) return false;
+      // מיכל ענק (למשל כל הדף) הוא לא כפתור - אחרת מופיעה מסגרת צהובה סביב כל המסך
+      if (isBig(el)) return false;
       return isVisible(el);
     });
+  }
+
+  function isBig(el) {
+    var r = el.getBoundingClientRect();
+    return r.width * r.height > innerWidth * innerHeight * 0.45;
   }
 
   function center(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
@@ -215,7 +229,7 @@
 
   function focusEl(el) {
     el.focus({ preventScroll: true });
-    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
   }
 
   // תצוגת טורים (2-4): השיר מחולק לעמודים לרוחב, ולכן "גלילה" = מעבר לעמוד הבא / הקודם
@@ -322,35 +336,72 @@
   window.__chordsTvMarkEditing = function () { editing = true; root.classList.add('tv-editing'); };
   window.__chordsTvStartEdit = function () { if (isText(document.activeElement)) setEditing(true); };
   // מודיעים לאפליקציה מתי הסימון על תיבת טקסט, כדי שתעביר אלינו את החצים למעלה/למטה
+  var lastOkAt = 0;
   function reportTextFocus() {
-    try { if (window.ChordsTvApp) window.ChordsTvApp.setTextFocus(isText(document.activeElement)); } catch (err) { }
+    var a = document.activeElement;
+    try { if (window.ChordsTvApp) window.ChordsTvApp.setTextFocus(isText(a)); } catch (err) { }
+    // לחצו OK על כפתור שמעביר לתיבת החיפוש (למשל "חיפוש" בתפריט הצדדי) - פותחים מיד את המקלדת
+    if (isText(a) && !editing && Date.now() - lastOkAt < 1500) setEditing(true);
   }
   document.addEventListener('focusin', reportTextFocus, true);
+  document.addEventListener('focusin', function (e) {
+    var el = e.target;
+    if (!root.classList.contains('tv-keys') || !el || !el.getBoundingClientRect || isText(el) || !isBig(el)) return;
+    setTimeout(function () {
+      if (document.activeElement !== el) return;
+      var f = firstOnScreen();
+      if (f && f !== el) f.focus({ preventScroll: true }); else el.blur();
+    }, 0);
+  }, true);
   document.addEventListener('focusout', function () { setTimeout(reportTextFocus, 0); }, true);
   reportTextFocus();
   // ---------- הכניסה הראשית מהאפליקציה ----------
   // האפליקציה תופסת כל חץ ו-OK בשלט ושולחת לכאן: 'ArrowUp' / 'ArrowDown' / 'ArrowLeft' / 'ArrowRight' / 'Enter'
   var lastErr = '';
-  window.addEventListener('error', function (e) { lastErr = (e && e.message) || String(e); }, true);
-  window.__chordsTvNav = function (key) {
+  window.addEventListener('error', function (e) {
+    lastErr = (e && e.message) || String(e);
+    autoLog('ERR ' + String(lastErr).slice(0, 200));
+  }, true);
+  function screenName() {
+    return document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
+      document.querySelector('.pl-view') ? 'playlists' : 'home';
+  }
+  function focusName() {
+    var a = document.activeElement;
+    if (!a || a === document.body) return 'none';
+    return a.tagName.toLowerCase() + ' "' + ((a.getAttribute('aria-label') || a.textContent || '') + '').trim().slice(0, 18) + '"';
+  }
+  // key = המקש, wait = כמה זמן (באלפיות שנייה) הלחיצה חיכתה באפליקציה לפני שהגיעה לכאן
+  window.__chordsTvNav = function (key, wait) {
     root.classList.add('tv-keys');
+    var t0 = performance.now(), before = document.activeElement, y0 = scrollY;
     try {
       if (key === 'Enter') pressOk();
       else {
         if (editing) setEditing(false);
         window.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
       }
-    } catch (err) { lastErr = String(err && err.message || err); }
+    } catch (err) { lastErr = String(err && err.message || err); autoLog('ERR ' + lastErr.slice(0, 200)); }
     showDebug(key);
+    // רישום אוטומטי (קל): כמה זמן עבר עד שהמסך התעדכן, ואם הסימון זז
+    requestAnimationFrame(function () {
+      var ms = Math.round(performance.now() - t0 + (wait || 0));
+      var sc = screenName();
+      autoLog('KEY ' + key + ' screen=' + sc + ' ms=' + ms + ' wait=' + (wait || 0) + ' focus=' + focusName());
+      if (ms > 500) autoLog('SLOW ' + ms + ' ' + key + ' on ' + sc);
+      if (key !== 'Enter' && document.activeElement === before && Math.abs(scrollY - y0) < 2 &&
+          !document.querySelector('.page-view')) autoLog('STUCK ' + key + ' screen=' + sc);
+    });
   };
 
   // OK בשלט: לחיצה אחת על הכפתור המסומן
   function pressOk() {
     var a = document.activeElement;
-    var ok = a && a !== document.body && a.matches && a.matches(SELECTOR) && isVisible(a);
+    var ok = a && a !== document.body && a.matches && a.matches(SELECTOR) && isVisible(a) && !isBig(a);
     if (!ok) { var f = (lastRect && nearestTo(lastRect)) || firstOnScreen(); if (f) focusEl(f); return; }
     if (isText(a)) { if (!editing) setEditing(true); return; }
     if (a.tagName === 'SELECT') return;
+    lastOkAt = Date.now();
     // בתוך מסך השיר (טורים, טרנספוז, גופן, גלילה) לא נפתחים תפריטים - מדלגים על החיפוש
     // אחרי תפריט חדש, שמכביד על הטלוויזיה בזמן שהאתר מצייר מחדש את השיר
     var inSong = a.closest && a.closest('.song-page') &&
@@ -358,16 +409,34 @@
     if (!inSong) focusNewPanel();
     var r = a.getBoundingClientRect();
     a.click();
+    // מהירות הגלילה האוטומטית: באתר כל לחיצה משנה רק 2 פעימות לדקה - לא מורגש.
+    // בשלט, לחיצה אחת על "האץ"/"האט" = 5 לחיצות (10 פעימות), כדי שהשינוי ייראה מיד.
+    var lbl = (a.getAttribute('aria-label') || a.textContent || '').trim();
+    // "חיפוש" בתפריט הצדדי: האתר חוזר למסך הבית אבל לא מעביר לתיבת החיפוש - עושים זאת אנחנו
+    if (a.classList && a.classList.contains('menu-item') && /חיפוש/.test(lbl)) {
+      setTimeout(function () {
+        var inp = [].slice.call(document.querySelectorAll('input')).filter(function (x) { return isText(x) && isVisible(x); })[0];
+        if (inp) { inp.focus({ preventScroll: true }); setEditing(true); }
+      }, 450);
+    }
+    if (lbl === 'האץ' || lbl === 'האט') {
+      for (var k = 1; k < 5; k++) setTimeout(function () {
+        var same = [].slice.call(document.querySelectorAll('button')).filter(function (b) {
+          return (b.getAttribute('aria-label') || b.textContent || '').trim() === lbl;
+        })[0];
+        if (same) same.click();
+      }, k * 25);
+    }
     // האתר מצייר את הכפתור מחדש אחרי הלחיצה, והסימון "נופל". מחזירים אותו לאותו כפתור,
     // כדי שהלחיצה הבאה תעבוד מיד (לחיצה אחת = פעולה אחת).
     (inSong ? [0, 200] : [30, 120, 300]).forEach(function (t) {
       setTimeout(function () {
         var cur = document.activeElement;
-        if (cur && cur !== document.body && cur !== document.documentElement && isVisible(cur)) return;
+        if (cur && cur !== document.body && cur !== document.documentElement && isVisible(cur) && !isBig(cur)) return;
         var best = null;
         var near = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         if (near && near.closest) best = near.closest(SELECTOR);
-        if (!best || !isVisible(best)) best = nearestTo({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+        if (!best || !isVisible(best) || isBig(best)) best = nearestTo({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
         if (best) best.focus({ preventScroll: true });
       }, t);
     });
@@ -391,22 +460,40 @@
   // ---------- שליחת האבחון לאתר (במקום לצלם את המסך) ----------
   // כשמסך האבחון דלוק, כל לחיצה נרשמת ונשלחת כל 2 שניות ל-/api/log באתר ב-Vercel.
   // נשלחים רק שמות מקשים, שמות כפתורים, גדלים ושגיאות - בלי מידע אישי.
+  // דיווח אוטומטי: תמיד פועל (בלי ללחוץ 0), נאסף בזיכרון ונשלח פעם ב-5 שניות במנה אחת,
+  // כדי לא להכביד על סטרימר חלש. אפשר לכבות: localStorage.tvlog = 'off'.
   var logBuf = [], logTimer = null, logSeq = 0;
-  function logLine(text) {
-    if (!dbgOn) return;
+  var autoOn = true;
+  try { autoOn = localStorage.getItem('tvlog') !== 'off'; } catch (err) { }
+  var devId = 'x';
+  try {
+    devId = localStorage.getItem('tvdev');
+    if (!devId) { devId = Math.random().toString(36).slice(2, 8); localStorage.setItem('tvdev', devId); }
+  } catch (err) { }
+  var appVer = '?';
+  try { if (window.ChordsTvApp && window.ChordsTvApp.version) appVer = 'v' + window.ChordsTvApp.version(); } catch (err) { }
+  function pushLine(text) {
     logSeq++;
     logBuf.push(new Date().toISOString().slice(11, 23) + ' #' + logSeq + ' ' + text);
-    if (!logTimer) logTimer = setTimeout(flushLog, 2000);
+    if (logBuf.length > 300) logBuf.splice(0, logBuf.length - 300);
+    if (!logTimer) logTimer = setTimeout(flushLog, 5000);
   }
+  function autoLog(text) { if (autoOn || dbgOn) pushLine(text); }
+  function logLine(text) { if (dbgOn) pushLine(text); }
   function flushLog() {
     logTimer = null;
     if (!logBuf.length) return;
     var lines = logBuf.splice(0, 60);
     try {
       fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lines: lines }), keepalive: true }).catch(function () { });
+        body: JSON.stringify({ ver: appVer, dev: devId, lines: lines }), keepalive: true }).catch(function () { });
     } catch (err) { }
-    if (logBuf.length) logTimer = setTimeout(flushLog, 500);
+    if (logBuf.length) logTimer = setTimeout(flushLog, 1000);
+  }
+  if (!window.__chordsTvStarted) {
+    window.__chordsTvStarted = true;
+    autoLog('START tv.js v15 app=' + appVer + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+      ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
 
@@ -435,7 +522,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v10 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v15 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
