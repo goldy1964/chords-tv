@@ -62,6 +62,13 @@ public class MainActivity extends Activity {
 
     /** גשר קטן שדרכו tv.js מבקש לפתוח או לסגור את המקלדת. */
     private class Bridge {
+        /** דגם המכשיר וגרסת אנדרואיד - לדיווח האוטומטי (בלי מידע אישי) */
+        @JavascriptInterface
+        public String model() {
+            return android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                    + " | Android " + android.os.Build.VERSION.RELEASE + (isTv() ? " | TV" : " | phone");
+        }
+
         @JavascriptInterface
         public String version() {
             return versionName();
