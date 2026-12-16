@@ -163,6 +163,23 @@
     return list[0] || null;
   }
 
+  // זוכרים איפה היה הסימון האחרון, כדי לחזור לסביבה שלו אם הכפתור נעלם
+  var lastRect = null;
+  document.addEventListener('focusin', function (e) {
+    var r = e.target.getBoundingClientRect && e.target.getBoundingClientRect();
+    if (r && r.width) lastRect = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, true);
+  function nearestTo(pt) {
+    var best = null, bd = Infinity;
+    candidates().forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) return;
+      var dx = r.left + r.width / 2 - pt.x, dy = r.top + r.height / 2 - pt.y, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = el; }
+    });
+    return best;
+  }
+
   function focusEl(el) {
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
@@ -174,6 +191,14 @@
     var label = forward ? 'עמוד הבא' : 'עמוד קודם';
     var b = document.querySelector('button[aria-label="' + label + '"]');
     if (b && !b.disabled) b.click();
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (!a || a === document.body || a.disabled) {
+        var other = document.querySelector('button[aria-label="' + (forward ? 'עמוד קודם' : 'עמוד הבא') + '"]');
+        var target = (b && !b.disabled) ? b : other;
+        if (target && !target.disabled) target.focus({ preventScroll: true });
+      }
+    }, 150);
     return true;
   }
 
@@ -293,6 +318,11 @@
     makeClickablesFocusable();
     var fromText = hasFocus && isText(active);
 
+    if (!hasFocus && lastRect) {
+      // הכפתור המסומן נעלם או הפך ללא פעיל (למשל "עמוד הבא" בעמוד האחרון) - מסמנים את הקרוב אליו
+      var near = nearestTo(lastRect);
+      if (near) { focusEl(near); return; }
+    }
     if (!hasFocus) {
       var first = firstOnScreen();
       if (first) focusEl(first); else if (dir === 'up' || dir === 'down') scrollPage(dir === 'down' ? innerHeight * 0.6 : -innerHeight * 0.6);
