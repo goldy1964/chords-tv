@@ -10,7 +10,7 @@ const SLOW_MS = 500; // תגובה איטית יותר מזה נחשבת "איט
 export function summarize(rows, fromMs) {
   const s = {
     lines: 0, sessions: 0, devices: new Set(), versions: new Set(), chrome: new Set(),
-    keys: {}, screens: {}, errors: {}, stuck: {}, slow: [], times: [], first: null, last: null,
+    keys: {}, screens: {}, slowSeen: new Set(), errors: {}, stuck: {}, slow: [], times: [], first: null, last: null,
   };
   const inc = (o, k) => { o[k] = (o[k] || 0) + 1; };
   for (const row of rows) {
@@ -35,8 +35,9 @@ export function summarize(rows, fromMs) {
     if (key && key !== '-') { inc(s.keys, key); if (scr) inc(s.screens, scr); }
     const ms = +((text.match(/\bms[=:]\s*(\d+)/) || [])[1] || NaN);
     if (ms >= 0) s.times.push(ms);
-    if ((m = text.match(/^SLOW\s+(\d+)\s*(.*)/))) s.slow.push({ ms: +m[1], what: m[2].slice(0, 80) });
-    else if (ms >= SLOW_MS) s.slow.push({ ms, what: (key ? 'מקש ' + key : '') + (scr ? ' במסך ' + (SCREEN_HE[scr] || scr) : '') });
+    // אותה תגובה איטית יכולה להופיע גם כשורת SLOW וגם כשורת KEY עם ms= - סופרים פעם אחת
+    if ((m = text.match(/^SLOW\s+(\d+)\s*(.*)/))) { if (!s.slowSeen.has(t + ':' + m[1])) { s.slowSeen.add(t + ':' + m[1]); s.slow.push({ ms: +m[1], what: m[2].slice(0, 80) }); } }
+    else if (ms >= SLOW_MS && !s.slowSeen.has(t + ':' + ms) && s.slowSeen.add(t + ':' + ms)) s.slow.push({ ms, what: (key ? 'מקש ' + key : '') + (scr ? ' במסך ' + (SCREEN_HE[scr] || scr) : '') });
     if ((m = text.match(/^ERR\s+(.*)/) || text.match(/\berror:\s*([^|]+)/))) inc(s.errors, m[1].trim().slice(0, 120));
     if (/^STUCK\b/.test(text)) inc(s.stuck, ((text.match(/^STUCK\s+(\S+)/) || [])[1] || '?') + (scr ? ' במסך ' + (SCREEN_HE[scr] || scr) : ''));
   }
