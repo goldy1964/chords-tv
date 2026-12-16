@@ -231,8 +231,10 @@
     var l = b.getAttribute('aria-label') || '';
     return t === '✕' || t === '×' || t === 'X' || /סגור|close/i.test(l);
   }
+  var opener = null; // הכפתור שפתח את החלון האחרון, כדי לחזור אליו כשהחלון נסגר
   function focusNewPanel() {
     var before = new Set(candidates());
+    var from = document.activeElement;
     var tries = 0;
     (function check() {
       tries++;
@@ -245,6 +247,7 @@
         var real = fresh.filter(function (el) { return !isCloser(el); });
         (real.length ? real : fresh).sort(topFirst);
         focusEl((real.length ? real : fresh)[0]);
+        opener = from;
       } else if (tries < 6) {
         setTimeout(check, 150);
       }
@@ -361,7 +364,17 @@
       var l = b.getAttribute('aria-label') || '';
       return (t === '✕' || t === '×' || /סגור|close/i.test(l)) && isVisible(b);
     });
-    if (closers.length) { closers[0].click(); return true; }
+    if (closers.length) {
+      closers[0].click();
+      var back = opener; opener = null;
+      setTimeout(function () {
+        var a = document.activeElement;
+        if (a && a !== document.body && isVisible(a)) return;
+        if (back && document.contains(back) && isVisible(back)) focusEl(back);
+        else { var n = lastRect && nearestTo(lastRect); if (n) focusEl(n); }
+      }, 200);
+      return true;
+    }
 
     // ב. לא במסך הבית? חוזרים אליו.
     var home = document.querySelector('button.brand,[aria-label="מסך הבית"]');
