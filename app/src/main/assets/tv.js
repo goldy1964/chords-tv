@@ -19,6 +19,8 @@
     'border-radius:10px;}' +
     'html.tv-keys input:focus{outline-offset:0 !important;}' +
     'html.tv-keys *{scroll-margin-top:90px;scroll-margin-bottom:50px;}' +
+    '.tv-big:focus,html:not(.tv-keys) :focus:not(input){outline:none !important;box-shadow:none !important;}' +
+    'html.tv-scrolling .tv-play{font-size:0 !important;}html.tv-scrolling .tv-play::after{content:"❚❚ עצור";font-size:15px;}' +
     'html.tv-editing :focus{outline-color:#4fc3f7 !important;}';
   (document.head || document.documentElement).appendChild(style);
 
@@ -253,7 +255,7 @@
     if (flipPage(amount > 0)) return;
     // בזמן גלילה אוטומטית לא קופצים בדף - זה שובר את הגלילה של האתר
     var bar = document.querySelector('.pills-bottom');
-    if (bar && /עצור/.test(bar.textContent || '')) return;
+    if (tvScroll.on || (bar && /עצור/.test(bar.textContent || ''))) return;
     // גלילת האזור הנגלל הגדול ביותר (לרוב הדף עצמו)
     var target = document.scrollingElement || document.documentElement;
     var el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
@@ -349,10 +351,12 @@
   document.addEventListener('focusin', reportTextFocus, true);
   document.addEventListener('focusin', function (e) {
     var el = e.target;
-    if (!root.classList.contains('tv-keys') || !el || !el.getBoundingClientRect || isText(el) || !isBig(el)) return;
+    if (!el || !el.getBoundingClientRect || isText(el) || !isBig(el)) return;
+    // רכיב שמכסה חצי מסך ומעלה (למשל כל הדף) לא מקבל סימון - גם לפני הלחיצה הראשונה בשלט
+    el.classList.add('tv-big');
     setTimeout(function () {
       if (document.activeElement !== el) return;
-      var f = firstOnScreen();
+      var f = root.classList.contains('tv-keys') ? firstOnScreen() : null;
       if (f && f !== el) f.focus({ preventScroll: true }); else el.blur();
     }, 0);
   }, true);
@@ -411,6 +415,11 @@
       !/▾|פלייליסט/.test(a.textContent || '');
     if (!inSong) focusNewPanel();
     var r = a.getBoundingClientRect();
+    if (window.ChordsTvApp && a === playButton() && !document.querySelector('.page-view') &&
+        !/עצור/.test(a.textContent || '')) {
+      if (tvScroll.on) stopTvScroll(); else startTvScroll();
+      return;
+    }
     a.click();
     // מהירות הגלילה האוטומטית: באתר כל לחיצה משנה רק 2 פעימות לדקה - לא מורגש.
     // בשלט, לחיצה אחת על "האץ"/"האט" = 5 לחיצות (10 פעימות), כדי שהשינוי ייראה מיד.
@@ -496,10 +505,52 @@
     if (logBuf.length) logTimer = setTimeout(flushLog, 1000);
   }
   // גלילה אוטומטית: כל 3 שניות רושמים איפה הדף ובאיזה קצב, כדי לראות אם היא באמת זזה בטלוויזיה
+  // ---------- גלילה אוטומטית משלנו (בטלוויזיה הגלילה של האתר כמעט לא זזה) ----------
+  // מהירות = הקצב שמוצג באתר (♩), כך ש"האץ"/"האט"/"הקש קצב" של האתר ממשיכים לשלוט בה.
+  var tvScroll = { on: false, pos: 0, last: 0, bpm: 90, readAt: 0 };
+  function readBpm() {
+    var bar = document.querySelector('.pills-bottom');
+    var m = bar && (bar.textContent || '').match(/♩(\d+)/);
+    if (m) tvScroll.bpm = +m[1];
+  }
+  function playButton() {
+    var bar = document.querySelector('.pills-bottom');
+    return bar && bar.querySelector('button');
+  }
+  function stopTvScroll() {
+    tvScroll.on = false;
+    root.classList.remove('tv-scrolling');
+  }
+  function startTvScroll() {
+    var b = playButton();
+    if (b) b.classList.add('tv-play');
+    readBpm();
+    tvScroll.on = true; tvScroll.pos = scrollY; tvScroll.last = 0;
+    root.classList.add('tv-scrolling');
+    setTimeout(stepTvScroll, 30);
+  }
+  function stepTvScroll() {
+    var ts = performance.now();
+    if (!tvScroll.on) return;
+    if (!document.querySelector('.song-page')) { stopTvScroll(); return; }
+    if (tvScroll.last) {
+      var dt = Math.min(0.25, (ts - tvScroll.last) / 1000);
+      if (ts - tvScroll.readAt > 400) { tvScroll.readAt = ts; readBpm(); var b = playButton(); if (b) b.classList.add('tv-play'); }
+      // אם הדף זז בגלל משהו אחר (למשל חץ), ממשיכים מהמקום החדש
+      if (Math.abs(scrollY - Math.round(tvScroll.pos)) > 4) tvScroll.pos = scrollY;
+      tvScroll.pos += dt * tvScroll.bpm * 0.9; // קצב 90 = כ-80 נקודות בשנייה
+      var max = document.documentElement.scrollHeight - innerHeight;
+      if (tvScroll.pos >= max) { window.scrollTo(0, max); stopTvScroll(); return; }
+      window.scrollTo(0, Math.round(tvScroll.pos));
+    }
+    tvScroll.last = ts;
+    setTimeout(stepTvScroll, 30); // כ-30 פעמים בשנייה - חלק, וקל לסטרימר חלש
+  }
+  window.__chordsTvStopScroll = function () { var was = tvScroll.on; stopTvScroll(); return was; };
   var lastScrollY = -1;
   setInterval(function () {
     var bar = document.querySelector('.pills-bottom');
-    if (!bar || !/עצור/.test(bar.textContent || '')) { lastScrollY = -1; return; }
+    if (!bar || !(tvScroll.on || /עצור/.test(bar.textContent || ''))) { lastScrollY = -1; return; }
     var y = Math.round(scrollY), m = (bar.textContent.match(/♩(\d+)/) || [])[1] || '?';
     autoLog('SCROLL y=' + y + ' moved=' + (lastScrollY < 0 ? 0 : y - lastScrollY) + ' bpm=' + m +
       ' max=' + (document.documentElement.scrollHeight - innerHeight));
@@ -507,7 +558,7 @@
   }, 3000);
   if (!window.__chordsTvStarted) {
     window.__chordsTvStarted = true;
-    autoLog('START tv.js v18 app=' + appVer + ' model=' + devModel + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+    autoLog('START tv.js v19 app=' + appVer + ' model=' + devModel + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
       ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
@@ -537,7 +588,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v18 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v19 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
@@ -636,6 +687,7 @@
     if (dbgOn) setTimeout(function () { logLine(debugText('Back').replace(/\n/g, ' | ')); }, 400);
     // במצב הקלדה: "חזור" רק יוצא מההקלדה, והסימון נשאר על התיבה
     if (editing) { setEditing(false); return true; }
+    if (tvScroll.on) { stopTvScroll(); return true; }
     // א. תפריט או חלון פתוח? סוגרים אותו.
     var closers = Array.prototype.filter.call(document.querySelectorAll('button,[role=button],[tabindex]'), function (b) {
       var t = (b.textContent || '').trim();
