@@ -569,13 +569,15 @@
     readBpm();
     var diff = Math.round((target - tvScroll.bpm) / 2);
     var lbl = diff > 0 ? 'האץ' : 'האט';
-    for (var k = 0; k < Math.abs(diff) && k < 120; k++) {
+    // האתר מעדכן את הקצב רק פעם אחת לכל "סבב", לכן לוחצים בהפרשים קטנים
+    var n = Math.min(Math.abs(diff), 105);
+    for (var k = 0; k < n; k++) setTimeout(function () {
       var b = [].slice.call(document.querySelectorAll('.pills-bottom button')).filter(function (x) {
         return (x.getAttribute('aria-label') || x.textContent || '').trim() === lbl;
       })[0];
       if (b) b.click();
-    }
-    setTimeout(function () { readBpm(); toast(speedText()); }, 150);
+    }, k * 20);
+    setTimeout(function () { readBpm(); toast(speedText()); }, n * 20 + 120);
   }
   function toast(text) {
     if (!toastEl) {
