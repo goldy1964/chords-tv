@@ -527,9 +527,10 @@
     readBpm();
     tvScroll.on = true; tvScroll.pos = scrollY; tvScroll.last = 0;
     root.classList.add('tv-scrolling');
-    requestAnimationFrame(stepTvScroll);
+    setTimeout(stepTvScroll, 30);
   }
-  function stepTvScroll(ts) {
+  function stepTvScroll() {
+    var ts = performance.now();
     if (!tvScroll.on) return;
     if (!document.querySelector('.song-page')) { stopTvScroll(); return; }
     if (tvScroll.last) {
@@ -543,7 +544,7 @@
       window.scrollTo(0, Math.round(tvScroll.pos));
     }
     tvScroll.last = ts;
-    requestAnimationFrame(stepTvScroll);
+    setTimeout(stepTvScroll, 30); // כ-30 פעמים בשנייה - חלק, וקל לסטרימר חלש
   }
   window.__chordsTvStopScroll = function () { var was = tvScroll.on; stopTvScroll(); return was; };
   var lastScrollY = -1;
