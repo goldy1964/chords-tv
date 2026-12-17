@@ -19,7 +19,9 @@ jobs:
         with:
           gradle-version: '8.14.3'
       - name: Version number
-        run: echo "VC=$((100 + ${{ github.run_number }}))" >> $GITHUB_ENV
+        run: |
+          echo "VC=$((100 + ${{ github.run_number }}))" >> $GITHUB_ENV
+          echo "VNAME=$(tr -d '[:space:]' < version.txt)" >> $GITHUB_ENV
       - name: Signing key
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
@@ -45,7 +47,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VC }}
-          name: אקורדים - גרסה ${{ env.VC }}
+          name: אקורדים - גרסה ${{ env.VNAME }} (${{ env.VC }})
           body_path: notes.txt
           files: chords-tv.apk
       # שומרים רק את שתי הגרסאות האחרונות (כדי לא לתפוס מקום)

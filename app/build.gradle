@@ -16,7 +16,8 @@ android {
         minSdk 23
         targetSdk 35
         versionCode vc
-        versionName "1.${vc}"
+        // שם הגרסה שהמשתמש רואה: מהקובץ version.txt (למשל 1.0)
+        versionName rootProject.file("version.txt").text.trim()
     }
 
     signingConfigs {
