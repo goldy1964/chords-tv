@@ -7,7 +7,7 @@ const NEW_PROXY = '/api/proxy';
 const LIVE_SEARCH = '<script src="/live-search.js" defer></script>';
 // פונקציית התאמת הגופן לטורים, כפי שהיא באתר המקורי, ובגרסה מהירה עם אותה תוצאה
 const FIT_SLOW = 'function lt(e,t,n,r,i,a){let o=(e.clientWidth-t*(a-1))/a;for(let t=n;t>=r;t-=.5){e.style.fontSize=`${t}pt`;let n=e.scrollWidth>e.clientWidth+2,r=i&&[...e.querySelectorAll(`.tab-row`)].some(e=>e.scrollWidth>o+1);if(!n&&!r)return t}return 0}';
-const FIT_FAST = 'function lt(e,t,n,r,i,a){let o=(e.clientWidth-t*(a-1))/a,f=s=>{e.style.fontSize=`${s}pt`;return!(e.scrollWidth>e.clientWidth+2)&&!(i&&[...e.querySelectorAll(`.tab-row`)].some(e=>e.scrollWidth>o+1))},K=Math.floor((n-r)*2+1e-9);if(K<0)return 0;let C=window.__fitC||(window.__fitC={}),k=[a,n,r,i?1:0,t,e.clientWidth,e.clientHeight,e.className,e.getElementsByTagName(`*`).length].join(`|`),P=C[k];if(P&&f(P))return P;let hi=-1,lo=K+1;while(lo-hi>1){let m=(lo+hi)>>1;f(n-m*.5)?lo=m:hi=m}if(lo>K)return 0;C[k]=n-lo*.5;return n-lo*.5}';
+const FIT_FAST = 'function lt(e,t,n,r,i,a){let o=(e.clientWidth-t*(a-1))/a,f=s=>{e.style.fontSize=`${s}pt`;return!(e.scrollWidth>e.clientWidth+2)&&!(i&&[...e.querySelectorAll(`.tab-row`)].some(e=>e.scrollWidth>o+1))},K=Math.floor((n-r)*2+1e-9);if(K<0)return 0;let C=window.__fitC||(window.__fitC={}),k=[a,n,r,i?1:0,t,e.clientWidth,e.clientHeight,e.className,e.getElementsByTagName(`*`).length].join(`|`),P=C[k];if(P===-1)return 0;if(P&&f(P))return P;if(!f(n-K*.5)){C[k]=-1;return 0}let hi=-1,lo=K;while(lo-hi>1){let m=(lo+hi)>>1;f(n-m*.5)?lo=m:hi=m}if(lo>K)return 0;C[k]=n-lo*.5;return n-lo*.5}';
 
 export default async function handler(req, res) {
   const path = '/' + String(req.query.path || '');
@@ -27,7 +27,7 @@ export default async function handler(req, res) {
       if (/html/.test(type)) {
         body = body.replace('</head>', LIVE_SEARCH + '</head>');
         // כתובת חדשה לקובץ הקוד של האתר, כדי שמכשירים ששמרו את הגרסה הישנה (האיטית) יטענו את המתוקנת
-        body = body.replace(/(src="\/assets\/[^"]+\.js)"/, '$1?fit=4"');
+        body = body.replace(/(src="\/assets\/[^"]+\.js)"/, '$1?fit=5"');
       }
       // האצת חלוקה לטורים בסטרימרים חלשים: האתר מחפש גודל גופן מתאים בצעדים של חצי נקודה
       // (עד ~50 מדידות של כל השיר - 7-9 שניות בטלוויזיה). מחליפים בחיפוש בינארי (~6 מדידות), אותה תוצאה.
