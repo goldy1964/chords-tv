@@ -19,7 +19,7 @@
     'border-radius:10px;}' +
     'html.tv-keys input:focus{outline-offset:0 !important;}' +
     'html.tv-keys *{scroll-margin-top:90px;scroll-margin-bottom:50px;}' +
-    '.tv-big:focus,[tabindex="-1"]:focus,html:not(.tv-keys) :focus:not(input){outline:none !important;box-shadow:none !important;}' +
+    'html.tv-keys .tv-big:focus,html.tv-keys [tabindex="-1"]:focus:not(button):not(a):not(input),html:not(.tv-keys) :focus:not(input){outline:none !important;box-shadow:none !important;}' +
     'html.tv-scrolling .tv-play{font-size:0 !important;}html.tv-scrolling .tv-play::after{content:"❚❚ עצור";font-size:15px;}' +
     'html.tv-editing :focus{outline-color:#4fc3f7 !important;}';
   (document.head || document.documentElement).appendChild(style);
@@ -145,7 +145,9 @@
 
   function isBig(el) {
     var r = el.getBoundingClientRect();
-    return r.width * r.height > innerWidth * innerHeight * 0.45;
+    // גדול = מכסה כמעט חצי מסך, או רחב כמו כל המסך וגבוה (כמו "כל הדף" כשהדף קצר)
+    return r.width * r.height > innerWidth * innerHeight * 0.45 ||
+      (r.width > innerWidth * 0.9 && r.height > innerHeight * 0.3);
   }
 
   function center(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
@@ -384,6 +386,22 @@
     if (a && a !== document.body && a.getBoundingClientRect && !isText(a) && isBig(a)) { a.classList.add('tv-big'); a.blur(); }
   }
   dropBigFocus();
+  // פס הגלילה התחתון: ימינה/שמאלה בקצה הפס ממשיכים מהצד השני (לא "נתקעים")
+  function barWrap(key) {
+    if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false;
+    var a = document.activeElement, bar = a && a.closest && a.closest('.pills-bottom');
+    if (!bar) return false;
+    var btns = [].slice.call(bar.querySelectorAll('button')).filter(isVisible);
+    if (btns.length < 2) return false;
+    btns.sort(function (x, y) { return x.getBoundingClientRect().left - y.getBoundingClientRect().left; });
+    var i = btns.indexOf(a);
+    if (i < 0) return false;
+    var n = key === 'ArrowLeft' ? i - 1 : i + 1;
+    if (n < 0) n = btns.length - 1;
+    if (n >= btns.length) n = 0;
+    btns[n].focus({ preventScroll: true });
+    return true;
+  }
   window.__chordsTvNav = function (key, wait) {
     dropBigFocus();
     root.classList.add('tv-keys');
@@ -392,7 +410,7 @@
       if (key === 'Enter') pressOk();
       else {
         if (editing) setEditing(false);
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
+        if (!barWrap(key)) window.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
       }
     } catch (err) { lastErr = String(err && err.message || err); autoLog('ERR ' + lastErr.slice(0, 200)); }
     showDebug(key);
@@ -429,6 +447,8 @@
       if (tvScroll.on) stopTvScroll(); else startTvScroll();
       return;
     }
+    var lbl0 = (a.getAttribute('aria-label') || a.textContent || '').trim();
+    if (lbl0 === 'הקש קצב') { remoteTap(); return; }
     a.click();
     // מהירות הגלילה האוטומטית: באתר כל לחיצה משנה רק 2 פעימות לדקה - לא מורגש.
     // בשלט, לחיצה אחת על "האץ"/"האט" = 5 לחיצות (10 פעימות), כדי שהשינוי ייראה מיד.
@@ -440,8 +460,8 @@
         if (inp) { inp.focus({ preventScroll: true }); setEditing(true); }
       }, 450);
     }
-    if (tvScroll.on && (lbl === 'האץ' || lbl === 'האט' || lbl === 'הקש קצב')) {
-      setTimeout(function () { readBpm(); toast('מהירות ♩' + tvScroll.bpm); }, 250);
+    if (lbl === 'האץ' || lbl === 'האט') {
+      setTimeout(function () { readBpm(); toast(speedText()); }, 250);
     }
     if (lbl === 'האץ' || lbl === 'האט') {
       for (var k = 1; k < 5; k++) setTimeout(function () {
@@ -530,6 +550,35 @@
     return bar && bar.querySelector('button');
   }
   var toastEl = null, toastT = null;
+  function speedText() {
+    var b = tvScroll.bpm;
+    return 'מהירות ♩' + b + (b >= 240 ? '  (מקסימום)' : b <= 30 ? '  (מינימום)' : '');
+  }
+  // "הקש קצב" בשלט: מודדים את הזמן בין הלחיצות בעצמנו (השלט שולח לחיצות לא אחידות),
+  // ומשנים את הקצב באתר בעזרת "האץ"/"האט". לחיצות מהר מדי (פחות מ-0.3 שניות) לא נחשבות.
+  var taps = [];
+  function remoteTap() {
+    var now = Date.now();
+    if (taps.length && now - taps[taps.length - 1] > 2500) taps = [];
+    if (taps.length && now - taps[taps.length - 1] < 300) return;
+    taps.push(now);
+    if (taps.length > 5) taps.shift();
+    if (taps.length < 2) { toast('הקש קצב: לחץ שוב בקצב השיר'); return; }
+    var avg = (taps[taps.length - 1] - taps[0]) / (taps.length - 1);
+    var target = Math.max(30, Math.min(240, Math.round(60000 / avg)));
+    readBpm();
+    var diff = Math.round((target - tvScroll.bpm) / 2);
+    var lbl = diff > 0 ? 'האץ' : 'האט';
+    // האתר מעדכן את הקצב רק פעם אחת לכל "סבב", לכן לוחצים בהפרשים קטנים
+    var n = Math.min(Math.abs(diff), 105);
+    for (var k = 0; k < n; k++) setTimeout(function () {
+      var b = [].slice.call(document.querySelectorAll('.pills-bottom button')).filter(function (x) {
+        return (x.getAttribute('aria-label') || x.textContent || '').trim() === lbl;
+      })[0];
+      if (b) b.click();
+    }, k * 20);
+    setTimeout(function () { readBpm(); toast(speedText()); }, n * 20 + 120);
+  }
   function toast(text) {
     if (!toastEl) {
       toastEl = document.createElement('div');
@@ -587,7 +636,7 @@
   }, 3000);
   if (!window.__chordsTvStarted) {
     window.__chordsTvStarted = true;
-    autoLog('START tv.js v20 app=' + appVer + ' model=' + devModel + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+    autoLog('START tv.js v21 app=' + appVer + ' model=' + devModel + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
       ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
@@ -617,7 +666,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v20 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v21 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');
