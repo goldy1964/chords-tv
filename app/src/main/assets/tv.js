@@ -19,7 +19,7 @@
     'border-radius:10px;}' +
     'html.tv-keys input:focus{outline-offset:0 !important;}' +
     'html.tv-keys *{scroll-margin-top:90px;scroll-margin-bottom:50px;}' +
-    '.tv-big:focus,html:not(.tv-keys) :focus:not(input){outline:none !important;box-shadow:none !important;}' +
+    '.tv-big:focus,[tabindex="-1"]:focus,html:not(.tv-keys) :focus:not(input){outline:none !important;box-shadow:none !important;}' +
     'html.tv-scrolling .tv-play{font-size:0 !important;}html.tv-scrolling .tv-play::after{content:"❚❚ עצור";font-size:15px;}' +
     'html.tv-editing :focus{outline-color:#4fc3f7 !important;}';
   (document.head || document.documentElement).appendChild(style);
@@ -379,7 +379,13 @@
     return a.tagName.toLowerCase() + ' "' + ((a.getAttribute('aria-label') || a.textContent || '') + '').trim().slice(0, 18) + '"';
   }
   // key = המקש, wait = כמה זמן (באלפיות שנייה) הלחיצה חיכתה באפליקציה לפני שהגיעה לכאן
+  function dropBigFocus() {
+    var a = document.activeElement;
+    if (a && a !== document.body && a.getBoundingClientRect && !isText(a) && isBig(a)) { a.classList.add('tv-big'); a.blur(); }
+  }
+  dropBigFocus();
   window.__chordsTvNav = function (key, wait) {
+    dropBigFocus();
     root.classList.add('tv-keys');
     var t0 = performance.now(), before = document.activeElement, y0 = scrollY;
     try {
@@ -417,6 +423,9 @@
     var r = a.getBoundingClientRect();
     if (window.ChordsTvApp && a === playButton() && !document.querySelector('.page-view') &&
         !/עצור/.test(a.textContent || '')) {
+      // לחיצות מהירות מדי לא מדליקות ומכבות שוב ושוב
+      if (Date.now() - (tvScroll.toggledAt || 0) < 700) return;
+      tvScroll.toggledAt = Date.now();
       if (tvScroll.on) stopTvScroll(); else startTvScroll();
       return;
     }
@@ -430,6 +439,9 @@
         var inp = [].slice.call(document.querySelectorAll('input')).filter(function (x) { return isText(x) && isVisible(x); })[0];
         if (inp) { inp.focus({ preventScroll: true }); setEditing(true); }
       }, 450);
+    }
+    if (tvScroll.on && (lbl === 'האץ' || lbl === 'האט' || lbl === 'הקש קצב')) {
+      setTimeout(function () { readBpm(); toast('מהירות ♩' + tvScroll.bpm); }, 250);
     }
     if (lbl === 'האץ' || lbl === 'האט') {
       for (var k = 1; k < 5; k++) setTimeout(function () {
@@ -517,7 +529,19 @@
     var bar = document.querySelector('.pills-bottom');
     return bar && bar.querySelector('button');
   }
-  function stopTvScroll() {
+  var toastEl = null, toastT = null;
+  function toast(text) {
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483646;' +
+        'background:rgba(0,0,0,.85);color:#fff;font:bold 20px sans-serif;padding:10px 22px;border-radius:12px;pointer-events:none';
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = text; toastEl.style.display = 'block';
+    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.style.display = 'none'; }, 1500);
+  }
+  function stopTvScroll(why) {
+    if (tvScroll.on) { toast('⏸ הגלילה נעצרה'); autoLog('SCROLLOFF ' + (why || 'user')); }
     tvScroll.on = false;
     root.classList.remove('tv-scrolling');
   }
@@ -525,14 +549,19 @@
     var b = playButton();
     if (b) b.classList.add('tv-play');
     readBpm();
+    var max = document.documentElement.scrollHeight - innerHeight;
+    // בסוף השיר: מתחילים מההתחלה
+    if (scrollY >= max - 5) window.scrollTo(0, 0);
     tvScroll.on = true; tvScroll.pos = scrollY; tvScroll.last = 0;
+    toast('▶ גלילה פועלת  ♩' + tvScroll.bpm);
+    autoLog('SCROLLON y=' + Math.round(scrollY) + ' bpm=' + tvScroll.bpm + ' max=' + max);
     root.classList.add('tv-scrolling');
     setTimeout(stepTvScroll, 30);
   }
   function stepTvScroll() {
     var ts = performance.now();
     if (!tvScroll.on) return;
-    if (!document.querySelector('.song-page')) { stopTvScroll(); return; }
+    if (!document.querySelector('.song-page')) { stopTvScroll('left song'); return; }
     if (tvScroll.last) {
       var dt = Math.min(0.25, (ts - tvScroll.last) / 1000);
       if (ts - tvScroll.readAt > 400) { tvScroll.readAt = ts; readBpm(); var b = playButton(); if (b) b.classList.add('tv-play'); }
@@ -540,7 +569,7 @@
       if (Math.abs(scrollY - Math.round(tvScroll.pos)) > 4) tvScroll.pos = scrollY;
       tvScroll.pos += dt * tvScroll.bpm * 0.9; // קצב 90 = כ-80 נקודות בשנייה
       var max = document.documentElement.scrollHeight - innerHeight;
-      if (tvScroll.pos >= max) { window.scrollTo(0, max); stopTvScroll(); return; }
+      if (tvScroll.pos >= max) { window.scrollTo(0, max); stopTvScroll('end of song'); return; }
       window.scrollTo(0, Math.round(tvScroll.pos));
     }
     tvScroll.last = ts;
@@ -558,7 +587,7 @@
   }, 3000);
   if (!window.__chordsTvStarted) {
     window.__chordsTvStarted = true;
-    autoLog('START tv.js v19 app=' + appVer + ' model=' + devModel + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
+    autoLog('START tv.js v20 app=' + appVer + ' model=' + devModel + ' Chrome ' + ((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?') +
       ' ' + innerWidth + 'x' + innerHeight + ' ' + (navigator.userAgent.match(/\(Linux;[^)]*\)/) || [''])[0]);
   }
   window.__chordsTvLog = logLine;
@@ -588,7 +617,7 @@
     var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
     var screen = document.querySelector('.song-page') ? 'song' : document.querySelector('.results-wrap') ? 'results' :
       document.querySelector('.pl-view') ? 'playlists' : 'home';
-    return 'tv.js v19 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
+    return 'tv.js v20 | Chrome ' + cv + ' | ' + innerWidth + 'x' + innerHeight + ' | screen: ' + screen +
       ' | scrollY: ' + Math.round(scrollY) +
       '\nkey: ' + key + ' | editing: ' + editing + '\nfocus: ' + d + '\ncandidates: ' + candidates().length +
       (lastErr ? '\nerror: ' + lastErr : '') + (dbgOn ? '\n(sending log)' : '');

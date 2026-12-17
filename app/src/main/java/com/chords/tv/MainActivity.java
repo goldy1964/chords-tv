@@ -159,6 +159,8 @@ public class MainActivity extends Activity {
         // אנדרואיד מצייר מסגרת הדגשה גדולה סביב כל חלון הדפדפן כשאף כפתור בדף לא מסומן -
         // זה "הריבוע הצהוב הגדול". מכבים אותה; את הסימון בדף מצייר הקוד שלנו.
         if (android.os.Build.VERSION.SDK_INT >= 26) web.setDefaultFocusHighlightEnabled(false);
+        // בחלק מהטלוויזיות (למשל סוני) יש גם רקע/קדמה "מודגשים" למסך שמסומן - מבטלים
+        if (android.os.Build.VERSION.SDK_INT >= 23) web.setForeground(null);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
