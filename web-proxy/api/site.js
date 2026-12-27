@@ -1,6 +1,7 @@
 // מציג את אתר האקורדים המקורי (מ-Firebase) דרך הכתובת שלנו ב-Vercel,
 // ומחליף בקוד שלו את כתובת השרת המתווך הישן והחסום בשרת החדש שלנו (/api/proxy).
 import { TV_HEAD, patchTvLayout } from '../lib/tv-layout.js';
+import { WHATS_NEW } from '../lib/whats-new.js';
 
 const ORIGIN = 'https://chords-app-db8b6.web.app';
 const OLD_PROXY = 'https://chords-proxy.tommer1999.workers.dev';
@@ -29,7 +30,7 @@ export default async function handler(req, res) {
       let body = await r.text();
       body = body.split(OLD_PROXY).join(NEW_PROXY);
       if (/html/.test(type)) {
-        body = body.replace('</head>', TV_HEAD + LIVE_SEARCH + '</head>');
+        body = body.replace('</head>', () => TV_HEAD + LIVE_SEARCH + WHATS_NEW + '</head>');
         // כתובת חדשה לקובץ הקוד של האתר, כדי שמכשירים ששמרו את הגרסה הישנה (האיטית) יטענו את המתוקנת
         body = body.replace(/(src="\/assets\/[^"]+\.js)"/, '$1?fit=6"');
       }
