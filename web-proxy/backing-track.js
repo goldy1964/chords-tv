@@ -175,7 +175,14 @@
     frame = null;
     playView.hidden = true;
     listView.hidden = false;
-    if (lastCard) { lastCard.focus(); lastCard.scrollIntoView({ block: 'center' }); }
+    focusLastCard();
+    // קוד השלט עלול להזיז את הסימון לראש הדף מיד אחרי שהמסך מתחלף, לכן מחזירים אותו שוב
+    setTimeout(function () { if (!page.hidden && !listView.hidden) focusLastCard(); }, 250);
+  }
+  function focusLastCard() {
+    if (!lastCard || !document.contains(lastCard)) return;
+    lastCard.focus({ preventScroll: true });
+    lastCard.scrollIntoView({ block: 'center' });
   }
   function post(m) { if (frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify(m), 'https://www.youtube.com'); }
   function command(name, args) { post({ event: 'command', func: name, args: args || [], id: 'bt', channel: 'widget' }); }
