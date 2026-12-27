@@ -29,7 +29,7 @@
     '.bt-card{text-align:start;border:0;border-radius:12px;background:var(--surface);padding:0 0 10px;overflow:hidden}' +
     '.bt-pic{display:block;position:relative;aspect-ratio:16/9;background:var(--surface-2) center/cover}' +
     '.bt-len{position:absolute;bottom:6px;left:6px;background:#000c;color:#fff;border-radius:5px;padding:1px 6px;font-size:12px}' +
-    '.bt-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:8px 10px 4px;font-size:14px;line-height:1.35}' +
+    '.bt-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;align-self:start;margin:8px 10px 4px;font-size:14px;line-height:1.35}' +
     '.bt-ch{display:block;margin:0 10px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.bt-frame{display:block;border:0;width:100%;aspect-ratio:16/9;max-height:calc(100vh - 170px);border-radius:12px;background:#000}' +
     '.bt-ctl{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px}' +
@@ -72,7 +72,7 @@
     var form = make('form', 'bt-form'), go = make('button', '', 'חפש');
     input = make('input');
     input.type = 'search';
-    input.placeholder = 'חיפוש חופשי, למשל: blues A minor';
+    input.placeholder = 'למשל: blues A minor';
     input.setAttribute('aria-label', 'חיפוש ליווי ביוטיוב');
     go.type = 'submit';
     form.append(input, go);
