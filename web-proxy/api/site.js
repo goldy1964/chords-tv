@@ -1,5 +1,7 @@
 // מציג את אתר האקורדים המקורי (מ-Firebase) דרך הכתובת שלנו ב-Vercel,
 // ומחליף בקוד שלו את כתובת השרת המתווך הישן והחסום בשרת החדש שלנו (/api/proxy).
+import { TV_HEAD, patchTvLayout } from '../lib/tv-layout.js';
+
 const ORIGIN = 'https://chords-app-db8b6.web.app';
 const OLD_PROXY = 'https://chords-proxy.tommer1999.workers.dev';
 const NEW_PROXY = '/api/proxy';
@@ -25,13 +27,13 @@ export default async function handler(req, res) {
       let body = await r.text();
       body = body.split(OLD_PROXY).join(NEW_PROXY);
       if (/html/.test(type)) {
-        body = body.replace('</head>', LIVE_SEARCH + '</head>');
+        body = body.replace('</head>', TV_HEAD + LIVE_SEARCH + '</head>');
         // כתובת חדשה לקובץ הקוד של האתר, כדי שמכשירים ששמרו את הגרסה הישנה (האיטית) יטענו את המתוקנת
-        body = body.replace(/(src="\/assets\/[^"]+\.js)"/, '$1?fit=5"');
+        body = body.replace(/(src="\/assets\/[^"]+\.js)"/, '$1?fit=6"');
       }
       // האצת חלוקה לטורים בסטרימרים חלשים: האתר מחפש גודל גופן מתאים בצעדים של חצי נקודה
       // (עד ~50 מדידות של כל השיר - 7-9 שניות בטלוויזיה). מחליפים בחיפוש בינארי (~6 מדידות), אותה תוצאה.
-      if (/javascript/.test(type)) body = body.split(FIT_SLOW).join(FIT_FAST);
+      if (/javascript/.test(type)) body = patchTvLayout(body.split(FIT_SLOW).join(FIT_FAST));
       return res.send(body);
     }
     return res.send(Buffer.from(await r.arrayBuffer()));
