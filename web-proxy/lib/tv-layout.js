@@ -5,6 +5,31 @@
 
 // האפליקציה מדווחת על סוג המכשיר דרך ChordsTvApp.model(): "... | TV" או "... | phone".
 // השורה נשארת עם השם pills-bottom, כי קוד השלט (tv.js) מוצא לפיו את כפתורי הגלילה.
+// לכל תיבה צבע משלה. הצבע מופיע רק במסגרת, ורק בתיבה שהסימון של השלט עומד עליה.
+const COLORS = {
+  '.pills-tv>:nth-child(1)': '#ffc629', // גלילה
+  '.pills-tv>:nth-child(2)': '#2fd4e6', // מהירות
+  '.pills-tv>:nth-child(3)': '#ff6b5e', // הקש קצב
+  '.pill-cols': '#5b96ff', // טורים
+  '.pill:has([aria-label="עמוד הבא"])': '#3ddc84', // עמוד
+  '.pill:has([aria-label="טרנספוז למטה"])': '#ff9f43', // טרנספוז
+  '.pill:has([aria-label="הגדל גופן"])': '#ff7ac0', // גופן
+};
+const BAR = 'html.tv-keys .song-page .sticky-controls ';
+const FRAMES =
+  '.sticky-controls{--c:#ffb340}' +
+  Object.entries(COLORS).map(([box, color]) => `.sticky-controls ${box}{--c:${color}}`).join('') +
+  // מבטל כאן את המסגרת הכתומה הרגילה של קוד השלט (tv.js)
+  `${BAR}.pill button:focus,${BAR}button.pill:focus{outline:none!important;border-radius:999px!important}` +
+  `${BAR}.pill:focus-within,${BAR}button.pill:focus{border-color:var(--c);box-shadow:0 0 0 3px var(--c)!important}` +
+  // הכפתור עצמו בתוך התיבה (למשל + או "עמוד הבא"): עיגול באותו צבע
+  `${BAR}.pill-group button:focus{box-shadow:inset 0 0 0 3px var(--c),inset 0 0 0 5px var(--bg)!important}` +
+  // "גלילה" צהוב בעצמו, לכן יש רווח כהה בינו לבין המסגרת
+  `${BAR}button.pill-main:focus{border-color:var(--bg);box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--c)!important}` +
+  // מקום למסגרת, כדי שלא תיחתך בקצה השורה
+  '.sticky-controls .pills{padding-inline:6px;margin-inline:-6px}' +
+  '.sticky-controls .pills-tv{padding-bottom:5px}.sticky-controls .pills-view{padding-block:8px}';
+
 const CSS =
   '.pills-bottom.pills-tv{position:static;padding:6px 0 0;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}' +
   '.pills-bottom.pills-tv>:first-child{margin-inline-start:0}.pills-bottom.pills-tv>:last-child{margin-inline-end:0}' +
@@ -12,7 +37,8 @@ const CSS =
   // השורות שנשארות בראש המסך תמיד גלויות: מעבר ביניהן בשלט לא מקפיץ את השיר
   '.sticky-controls.stuck *{scroll-margin:0}' +
   '.song-page .song-info a{scroll-margin-top:130px}' +
-  '.pills-view [aria-disabled=true]{opacity:.35}';
+  '.pills-view [aria-disabled=true]{opacity:.35}' +
+  FRAMES;
 
 // הסימון של השלט עובר לבד לכפתור שמשמש בזמן הנגינה: "עמוד הבא" כשיש כמה טורים, "גלילה" בטור אחד.
 // קורה כשנפתח שיר וכשבוחרים מספר טורים. כל לחיצה נוספת בשלט מבטלת, כדי לא לחטוף את הסימון מהמשתמש.
