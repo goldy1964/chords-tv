@@ -1,6 +1,6 @@
 {
   "rewrites": [
     { "source": "/", "destination": "/api/site?path=" },
-    { "source": "/:path((?!api/|live-search\\.js).*)", "destination": "/api/site?path=:path" }
+    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js).*)", "destination": "/api/site?path=:path" }
   ]
 }
