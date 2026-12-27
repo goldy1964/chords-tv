@@ -13,9 +13,45 @@ const CSS =
   '.sticky-controls.stuck *{scroll-margin:0}' +
   '.song-page .song-info a{scroll-margin-top:130px}' +
   '.pills-view [aria-disabled=true]{opacity:.35}';
+
+// הסימון של השלט עובר לבד לכפתור שמשמש בזמן הנגינה: "עמוד הבא" כשיש כמה טורים, "גלילה" בטור אחד.
+// קורה כשנפתח שיר וכשבוחרים מספר טורים. כל לחיצה נוספת בשלט מבטלת, כדי לא לחטוף את הסימון מהמשתמש.
+// הפונקציה נשלחת כטקסט לדף, לכן היא לא משתמשת בשום דבר מחוץ לה.
+function autoFocus() {
+  let presses = 0, wrapped = null, timer = null, song = null;
+  const target = () => document.querySelector('.song-body.page-view')
+    ? document.querySelector('.pills-view [aria-label="עמוד הבא"]')
+    : document.querySelector('.pills-tv button');
+  function countPresses() {
+    const nav = window.__chordsTvNav;
+    if (!nav || nav === wrapped) return;
+    wrapped = window.__chordsTvNav = function () { presses++; return nav.apply(this, arguments); };
+  }
+  function moveToPlayControl() {
+    countPresses();
+    const before = presses, until = Date.now() + 4000;
+    clearInterval(timer);
+    // ממשיכים כמה שניות: בטלוויזיה איטית הכפתור מופיע באיחור, וקוד השלט מזיז את הסימון אחרי פתיחת מסך
+    timer = setInterval(() => {
+      if (presses !== before || Date.now() > until) return clearInterval(timer);
+      const el = target();
+      if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+    }, 100);
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest && e.target.closest('.pill-cols button')) moveToPlayControl();
+  }, true);
+  setInterval(() => {
+    countPresses();
+    const now = document.querySelector('.song-page');
+    if (now && now !== song) moveToPlayControl();
+    song = now;
+  }, 200);
+}
+
 export const TV_HEAD =
   '<script>try{if(/\\| TV$/.test(window.ChordsTvApp.model())){window.__tvUI=true;' +
-  'document.head.appendChild(document.createElement("style")).textContent=' + JSON.stringify(CSS) + '}}catch(e){}</script>';
+  'document.head.appendChild(document.createElement("style")).textContent=' + JSON.stringify(CSS) + ';(' + autoFocus + ')()}}catch(e){}</script>';
 
 const BAR_START = '(!E||Oe.of>1)&&(0,O.jsxs)(`div`,{className:`pills pills-bottom`';
 const BAR_END = ',u&&(0,O.jsx)(hr,';
