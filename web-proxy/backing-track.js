@@ -111,6 +111,8 @@
     stop();
     page.hidden = true;
     setBehind(false);
+    var menu = document.querySelector('.menu-btn');
+    if (menu) menu.focus({ preventScroll: true });
   }
   // בזמן שהלשונית פתוחה, הדף שמאחוריה לא נגלל והשלט לא נכנס אליו
   function setBehind(on) {
