@@ -8,7 +8,10 @@ function collect(node, out) {
   const v = node.videoRenderer;
   // בלי אורך = שידור חי, שלא מתאים לנגינה
   if (v && v.videoId && v.lengthText) {
-    out.push({ id: v.videoId, title: text(v.title), length: text(v.lengthText), channel: text(v.ownerText) });
+    out.push({
+      id: v.videoId, title: text(v.title), length: text(v.lengthText), channel: text(v.ownerText),
+      views: Number(text(v.viewCountText).replace(/\D/g, '')), // מספר הצפיות, לדירוג גרסאות הקריוקי
+    });
     return;
   }
   for (const key of Object.keys(node)) collect(node[key], out);
