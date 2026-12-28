@@ -250,14 +250,14 @@
     note.hidden = true;
     // קישור שהודבק באחד השדות: מסבירים מיד מה לעשות איתו. מחזיר true אם היה קישור.
     function aboutLink() {
-      var all = title.value + '\n' + area.value, song = /https:\/\/open\.spotify\.com\/(?:[\w-]+\/)?track\/\S+/i.exec(all);
+      var all = title.value + '\n' + area.value, song = all.match(/https:\/\/open\.spotify\.com\/(?:[\w-]+\/)?track\/\S+/gi);
       note.hidden = !/https?:\/\/|spotify:/i.test(title.value) && !(/https?:\/\/|spotify:/i.test(area.value) && !parse(area.value).length);
       if (note.hidden) return false;
-      note.textContent = song ? 'זה קישור לשיר אחד, ומחפשים אותו בתיבת החיפוש. '
+      note.textContent = song ? (song.length > 1 ? 'אפשר לחפש קישור אחד בכל פעם. נתחיל מהראשון. ' : 'זה קישור לשיר אחד. לחץ כאן, והאקורדים שלו יופיעו בחיפוש. ')
         : /spotify/i.test(all) ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".'
           : 'מקישור כזה אי אפשר ליצור פלייליסט. לחץ "מצא אקורדים" כדי לראות מה כן אפשר.')
         : 'כאן מדביקים שמות של שירים, ולא קישורים. שיר בכל שורה.';
-      if (song) note.append(button('חפש את השיר הזה', function () {
+      if (song) note.append(button('מצא אקורדים לשיר הזה', function () {
         close();
         var box = document.querySelector('form.search-pill input'); // משם ממשיך spotify-song.js
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, song[0]);
@@ -268,7 +268,8 @@
     var acts = make('div', 'il-acts'), go = button('מצא אקורדים', function () {
       if (spotify.ready && spotify.playlistId(area.value)) return fromSpotify(title.value.trim(), area.value);
       if (aboutLink()) {
-        if (/spotify/i.test(title.value + area.value) && !note.querySelector('button')) noLink(/https?:|spotify:/i.test(title.value) ? '' : title.value.trim());
+        if (/spotify/i.test(title.value + area.value) && !note.querySelector('button')) return noLink(/https?:|spotify:/i.test(title.value) ? '' : title.value.trim());
+        if (note.querySelector('button')) note.querySelector('button').click(); // קישור לשיר אחד: עוברים ישר לתוצאות שלו
         return;
       }
       var songs = parse(area.value);
@@ -334,7 +335,8 @@
       make('p', '', (green ? 'או הדבק קישור לפלייליסט ב-Spotify, או רשימת שירים.' : (tv ? 'כתוב ' : 'צלם את הפלייליסט ב-Spotify והוסף כאן את הצילום, או כתוב ') + 'שמות של שירים, שיר בכל שורה: שם השיר, מקף, ושם הזמר.') + ' האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
       tv ? make('p', 'il-warn', 'בטלוויזיה קשה להקליד רשימה. נוח יותר לייבא בטלפון או במחשב, ועם סנכרון הפלייליסט יופיע גם כאן.') : null,
       tv ? null : shot, tv ? null : pick,
-      field('השירים', area), field('שם לפלייליסט החדש (לא חובה)', title), note, acts,
+      field(spotify.ready ? 'הדבק כאן קישור מ-Spotify, או שמות של שירים' : 'הדבק קישור לשיר מ-Spotify או שמות שירים', area),
+      spotify.ready ? null : make('p', 'il-dim', 'קישור לשיר אחד עובד כאן. ' + (tv ? 'קישור לפלייליסט שלם לא עובד.' : 'לפלייליסט שלם לחץ למעלה על "הוסף צילום מסך".')), field('שם לפלייליסט החדש (לא חובה)', title), note, acts,
       make('p', 'il-dim', 'אפשר גם להדביק טבלה עם עמודות של שיר ואמן. עד ' + MAX + ' שירים בפעם אחת.'),
       spotify.signedIn() ? button('התנתק מ-Spotify', function () { spotify.signOut(); start(title.value, area.value); }, 'il-out') : null,
     ]);
