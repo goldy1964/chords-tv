@@ -15,14 +15,16 @@ import {
 const CALLBACK = SITE + '/api/auth/callback';
 const ID = process.env.GOOGLE_CLIENT_ID || '', KEY = process.env.GOOGLE_CLIENT_SECRET || '';
 
-function start(req, res) {
+async function start(req, res) {
   if (!ID || !KEY) return res.status(503).send('sign-in is not configured');
   const state = secret(), verifier = secret(), code = cleanCode(req.query.c) || '';
   res.setHeader('Set-Cookie', cookie('chords_o', [state, verifier, code].join('.'), 600));
+  // again=1: מי שכבר מחובר חוזר ל-Google רק כדי לאשר את השם, עם אותו חשבון ובלי לבחור מחדש
+  const user = req.query.again ? await currentUser(req) : null;
   const q = new URLSearchParams({
     client_id: ID, redirect_uri: CALLBACK, response_type: 'code', scope: 'openid email profile', state,
     code_challenge: Buffer.from(sha(verifier), 'hex').toString('base64url'), code_challenge_method: 'S256',
-    prompt: 'select_account', hl: 'iw',
+    ...(user && user.email ? { login_hint: user.email } : { prompt: 'select_account' }), hl: 'iw',
   });
   return res.redirect(302, 'https://accounts.google.com/o/oauth2/v2/auth?' + q);
 }
@@ -52,7 +54,8 @@ async function callback(req, res) {
   if (t.aud !== ID || !/^(https:\/\/)?accounts\.google\.com$/.test(t.iss) || t.exp * 1000 < Date.now() || !t.sub) return fail('google');
   // השם שמור פעם אחת לחשבון, ולא לכל מכשיר: כך גם מכשירים שכבר מחוברים מקבלים אותו בסנכרון הבא
   const name = String(t.name || '').trim().slice(0, 80);
-  if (name) await redis([['HSET', 'cd:' + t.sub, 'n', name]]);
+  // לחשבון בלי שם נשמר שם ריק, כדי לדעת שכבר שאלנו
+  await redis([[name ? 'HSET' : 'HSETNX', 'cd:' + t.sub, 'n', name]]);
   await createSession(res, { sub: String(t.sub), email: String(t.email || '') });
   res.setHeader('Set-Cookie', [...res.getHeader('Set-Cookie'), cookie('chords_o', '', 0)]);
   return res.redirect(302, code ? '/link?c=' + code : '/');
@@ -91,8 +94,9 @@ async function code(req, res) {
   const c = cleanCode(req.query.c);
   if (user && c) {
     if (await tooMany('code:' + user.sub, 30, 600)) return res.status(429).json({ error: 'too many' });
-    const [raw] = await redis([['GET', 'cp:' + c]]);
+    const [raw, n] = await redis([['GET', 'cp:' + c], ['HGET', 'cd:' + user.sub, 'n']]);
     out.found = !!raw;
+    out.named = n !== null; // false: התחבר לפני שהתחלנו לבקש את השם
     out.device = raw ? JSON.parse(raw).device : '';
   }
   return res.json(out);
@@ -125,7 +129,7 @@ export default async function handler(req, res) {
   const action = req.query.action;
   try {
     if (req.method === 'GET') {
-      if (action === 'start') return start(req, res);
+      if (action === 'start') return await start(req, res);
       if (action === 'callback') return await callback(req, res);
       if (action === 'code') return await code(req, res);
       return res.status(404).json({ error: 'not found' });
