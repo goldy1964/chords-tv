@@ -54,7 +54,7 @@
   // משווה בין מה שבמכשיר, מה שבשרת, ומה שהיה בפעם הקודמת, ומעדכן את המכשיר.
   // מחזיר את מה שצריך לשלוח לשרת. הכול כאן קורה בבת אחת, בלי לחכות, ולכן עריכה של המשתמש לא הולכת לאיבוד.
   function settle(answer) {
-    if (answer && state().uid && state().uid !== answer.uid) S.forgetShared(); // המכשיר עבר לחשבון אחר
+    if (answer && state().uid && state().uid !== answer.uid) S.forgetShared(true); // המכשיר עבר לחשבון אחר
     var old = state(), now = { uid: old.uid, sig: old.sig, lists: {} }, cur = lists(), next = cur.slice(), out = [], mineChanged = false;
     var server = answer ? answer.lists : Object.keys(old.lists).map(function (id) { return old.lists[id]; });
     if (answer) { now.uid = answer.uid; now.sig = answer.sig; }
@@ -69,16 +69,16 @@
       } else if (!here && s.mine) {
         now.sig = ''; // שלי, ועוד לא הגיע למכשיר הזה דרך סנכרון החשבון. בודקים שוב בפעם הבאה.
       } else if (!here) {
-        next.push({ id: s.id, name: s.name, songs: s.songs, addedAt: Date.now() }); // הוספתי אותו במכשיר אחר
+        next.push({ id: s.id, name: s.name, note: s.note, songs: s.songs, addedAt: Date.now() }); // הוספתי אותו במכשיר אחר
         now.lists[s.id] = s;
       } else {
         var one = s.mine || s.mode === 'all' ? S.joinOne(was, here, s) : s;
         if (!S.sameList(one, here)) {
-          next[i] = { id: s.id, name: one.name, songs: one.songs, addedAt: here.addedAt };
+          next[i] = { id: s.id, name: one.name, note: one.note, songs: one.songs, addedAt: here.addedAt };
           if (s.mine) mineChanged = true;
         }
         now.lists[s.id] = s;
-        if (!S.sameList(one, s)) out.push({ act: 'save', id: s.id, v: s.v, name: one.name, songs: one.songs });
+        if (!S.sameList(one, s)) out.push({ act: 'save', id: s.id, v: s.v, name: one.name, note: one.note, songs: one.songs });
       }
     });
     // הבעלים הפסיק לשתף: יורד ממי שהוסיף אותו, ונשאר אצל הבעלים
@@ -100,7 +100,7 @@
       return (r.ok ? r.json() : Promise.resolve(null)).then(function (x) {
         var s = state();
         if (job.act !== 'save') delete s.lists[job.id];
-        else if (x) { s.lists[job.id].v = x.v; s.lists[job.id].name = job.name; s.lists[job.id].songs = job.songs; }
+        else if (x) { s.lists[job.id].v = x.v; s.lists[job.id].name = job.name; s.lists[job.id].note = job.note; s.lists[job.id].songs = job.songs; }
         s.sig = '';
         S.write('shared', s);
         return send(out, tries);
@@ -115,7 +115,7 @@
       var s = known[p.id];
       if (!s || s.mine || s.mode === 'all' || S.sameList(p, s)) return p;
       undo = true;
-      return { id: p.id, name: s.name, songs: s.songs, addedAt: p.addedAt };
+      return { id: p.id, name: s.name, note: s.note, songs: s.songs, addedAt: p.addedAt };
     });
     if (undo) {
       setTimeout(function () { setLists(next); toast('🔒 הפלייליסט הזה לא ניתן לעריכה. רק מי שיצר אותו יכול לשנות.'); }, 0);
@@ -233,7 +233,7 @@
     var p = find(id), here = screen;
     if (!p) return hide();
     msg.textContent = 'שומר…';
-    S.call('shared', mode === 'none' ? { act: 'drop', id: id } : { act: 'share', id: id, mode: mode, name: p.name, songs: p.songs }).then(function (r) {
+    S.call('shared', mode === 'none' ? { act: 'drop', id: id } : { act: 'share', id: id, mode: mode, name: p.name, note: p.note, songs: p.songs }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       if (mode === 'none') {
         var s = state();
