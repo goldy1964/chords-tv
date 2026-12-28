@@ -3,7 +3,7 @@
 // ההתחברות היא בשיטת PKCE, שלא צריכה מפתח סודי. ה-Client ID אינו סודי, ולכן הוא כתוב כאן.
 // Spotify מתירה את זה לבעל האפליקציה (עם Premium) ולעוד 5 משתמשים שהוא מוסיף בלוח המפתחים.
 (function () {
-  var CLIENT_ID = '';
+  var CLIENT_ID = 'ccd7df431e05478a8bd46bb8e4eee168';
   var BACK = location.origin + '/spotify'; // חייב להיות זהה ל-Redirect URI שרשום ב-Spotify
   var LOGIN = 'https://accounts.spotify.com/', API = 'https://api.spotify.com/v1/';
 

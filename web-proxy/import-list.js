@@ -156,7 +156,7 @@
     '.il{max-width:760px;margin:0 auto;font-size:16px;line-height:1.5}.il p{margin:0 0 12px}.il .il-dim{color:var(--muted);font-size:14px}' +
     '.il textarea,.il input{box-sizing:border-box;width:100%;margin:0 0 12px;padding:11px 13px;border:1px solid var(--pill-border);border-radius:12px;background:var(--surface);color:var(--text);font:16px/1.5 system-ui,sans-serif}' +
     '.il textarea{height:34vh;min-height:130px;resize:vertical}' +
-    '.bt .il-spot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:0;border-radius:999px;background:#1ed760;color:#08150c;font-weight:700}.il-pair{display:flex;align-items:center;gap:22px;margin:0 0 14px}.il-qr{flex:none;box-sizing:border-box;width:216px;padding:12px;border-radius:14px;background:#fff;line-height:0}.il-code{display:block;margin:0 0 12px;font:700 38px ui-monospace,monospace;letter-spacing:6px;direction:ltr;text-align:right}@media(max-width:560px){.il-pair{flex-direction:column}.il-code{text-align:center}}.il a{display:block;margin:0 0 12px;color:inherit}.bt .il-out{padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
+    '.bt .il-spot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:0;border-radius:999px;background:#1ed760;color:#08150c;font-weight:700}.il-logo{display:block;width:102px;height:32px;margin:0 0 14px;background:currentColor;-webkit-mask:url(/spotify-logo.svg) center/contain no-repeat;mask:url(/spotify-logo.svg) center/contain no-repeat}.il-lists .il-text b{white-space:normal}.il-pair{display:flex;align-items:center;gap:22px;margin:0 0 14px}.il-qr{flex:none;box-sizing:border-box;width:216px;padding:12px;border-radius:14px;background:#fff;line-height:0}.il-code{display:block;margin:0 0 12px;font:700 38px ui-monospace,monospace;letter-spacing:6px;direction:ltr;text-align:right}@media(max-width:560px){.il-pair{flex-direction:column}.il-code{text-align:center}}.il a{display:block;margin:0 0 12px;color:inherit}.bt .il-out{padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il .il-acts .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il button:disabled{opacity:.45}' +
     '.il-warn{color:#ffb340}[data-theme=light] .il-warn{color:#a35200}' +
     '.il-rows{display:flex;flex-direction:column;gap:7px;margin:0 0 16px;padding:0;list-style:none}' +
@@ -172,6 +172,13 @@
     var b = make('button', cls || '', text);
     b.addEventListener('click', onClick);
     return b;
+  }
+  // כללי העיצוב של Spotify: הלוגו המלא מופיע ליד כל שם שהגיע ממנה, והשם מוצג בשלמותו
+  function logo() {
+    var l = make('span', 'il-logo');
+    l.setAttribute('role', 'img');
+    l.setAttribute('aria-label', 'Spotify');
+    return l;
   }
   function fill(list) {
     body.textContent = '';
@@ -257,7 +264,7 @@
       p.setAttribute('role', 'status');
       if (main) acts.append(main);
       acts.append(back);
-      fill([p, extra, acts]);
+      fill([logo(), p, extra, acts]);
       acts.firstChild.focus({ preventScroll: true });
     }
     function wrong(e) {
@@ -291,7 +298,7 @@
     spotify.lists().then(function (all) {
       if (!alive()) return;
       if (!all.length) return say('אין פלייליסטים בחשבון Spotify הזה.');
-      var ul = make('ul', 'il-rows'), acts = make('div', 'il-acts');
+      var ul = make('ul', 'il-rows il-lists'), acts = make('div', 'il-acts');
       all.forEach(function (p) {
         var li = make('li', 'il-row'), text = make('span', 'il-text'), title = make('b', '', p.name);
         var b = button('', function () { mine = ++run; read(p.id, ''); }, 'il-top');
@@ -302,7 +309,7 @@
         ul.append(li);
       });
       acts.append(back);
-      fill([make('p', '', 'הפלייליסטים שלך ב-Spotify. בחר אחד, והאפליקציה תמצא לו אקורדים.'), ul, acts]);
+      fill([logo(), make('p', '', 'הפלייליסטים שלך ב-Spotify. בחר אחד, והאפליקציה תמצא לו אקורדים.'), ul, acts]);
       ul.querySelector('button').focus({ preventScroll: true });
     }).catch(wrong);
 
@@ -332,7 +339,7 @@
     });
     var from = source && make('a', 'il-dim', 'שמות השירים מ-Spotify: ' + name);
     if (from) { from.href = source; from.target = '_blank'; from.rel = 'noopener'; }
-    fill([status, from, cut > 0 ? make('p', 'il-warn', 'הרשימה ארוכה: נלקחו ' + MAX + ' השירים הראשונים, ו-' + cut + ' לא נכללו.') : null, acts, list]);
+    fill([status, from && logo(), from, cut > 0 ? make('p', 'il-warn', 'הרשימה ארוכה: נלקחו ' + MAX + ' השירים הראשונים, ו-' + cut + ' לא נכללו.') : null, acts, list]);
     acts.lastChild.focus({ preventScroll: true });
     function count() {
       if (mine !== run) return;
