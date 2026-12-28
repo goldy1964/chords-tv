@@ -7,6 +7,7 @@ import { MENU_LEFT } from '../lib/menu-left.js';
 import { SETTINGS_HEAD, patchSettings } from '../lib/settings-menu.js';
 import { patchSyncHook } from '../lib/sync-hook.js';
 import { patchSongSettings } from '../lib/song-settings.js';
+import { ADD_SONG_HEAD, patchAddSong } from '../lib/add-song.js';
 
 const ORIGIN = 'https://chords-app-db8b6.web.app';
 const OLD_PROXY = 'https://chords-proxy.tommer1999.workers.dev';
@@ -32,7 +33,7 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   // הערות בפלייליסטים, והסולם וההגדרות שכל שיר זוכר (שניהם נשענים על backing-track.js ועל shared.js)
   '<script src="/notes.js" defer></script><script src="/song-settings.js" defer></script>';
 // "מספר גרסה" שנוסף לכתובת של קובצי הקוד, כדי שמכשירים ששמרו גרסה ישנה יטענו את החדשה. מעלים אותו בכל שינוי בקוד.
-const VERSION = '?fit=13';
+const VERSION = '?fit=14';
 // קובצי הקוד קוראים זה לזה בשמם. הכתובת חייבת להיות זהה בכולם, כולל מספר הגרסה: אחרת הדפדפן טוען
 // את האתר פעם שנייה, ומסך השיר נסגר (כך קרה בלחיצה על "שמור כ-PDF").
 const versionImports = (js) => js
@@ -58,13 +59,13 @@ export default async function handler(req, res) {
       let body = await r.text();
       body = body.split(OLD_PROXY).join(NEW_PROXY);
       if (/html/.test(type)) {
-        body = body.replace('</head>', () => TV_HEAD + CLEAR_SEARCH_HEAD + SETTINGS_HEAD + LIVE_SEARCH + MENU_LEFT + WHATS_NEW + '</head>');
+        body = body.replace('</head>', () => TV_HEAD + CLEAR_SEARCH_HEAD + SETTINGS_HEAD + ADD_SONG_HEAD + LIVE_SEARCH + MENU_LEFT + WHATS_NEW + '</head>');
         // כתובת חדשה לקובץ הקוד של האתר, כדי שמכשירים ששמרו את הגרסה הישנה (האיטית) יטענו את המתוקנת
         body = body.replace(/(src="\/assets\/[^"]+\.js)"/, `$1${VERSION}"`);
       }
       // האצת חלוקה לטורים בסטרימרים חלשים: האתר מחפש גודל גופן מתאים בצעדים של חצי נקודה
       // (עד ~50 מדידות של כל השיר - 7-9 שניות בטלוויזיה). מחליפים בחיפוש בינארי (~6 מדידות), אותה תוצאה.
-      if (/javascript/.test(type)) body = versionImports(patchSongSettings(patchSettings(patchSyncHook(patchClearSearch(patchTvLayout(body.split(FIT_SLOW).join(FIT_FAST)))))));
+      if (/javascript/.test(type)) body = versionImports(patchAddSong(patchSongSettings(patchSettings(patchSyncHook(patchClearSearch(patchTvLayout(body.split(FIT_SLOW).join(FIT_FAST))))))));
       return res.send(body);
     }
     return res.send(Buffer.from(await r.arrayBuffer()));
