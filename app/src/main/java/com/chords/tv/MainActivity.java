@@ -2,7 +2,9 @@ package com.chords.tv;
 
 import android.app.Activity;
 import android.app.UiModeManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -72,6 +74,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String version() {
             return versionName();
+        }
+
+        /** פותח דף של האתר שלנו בדפדפן של הטלפון: Google לא מאפשרת התחברות מתוך אפליקציה. */
+        @JavascriptInterface
+        public void openBrowser(String url) {
+            // רק האתר שלנו, כדי ששום דף אחר לא יוכל לפתוח מכאן כתובות
+            if (url == null || !url.startsWith(SITE)) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            .addCategory(Intent.CATEGORY_BROWSABLE));
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(MainActivity.this, "לא נמצא דפדפן במכשיר", Toast.LENGTH_LONG).show();
+                }
+            });
         }
 
         @JavascriptInterface
