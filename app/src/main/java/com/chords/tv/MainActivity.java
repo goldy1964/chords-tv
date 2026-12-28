@@ -2,6 +2,7 @@ package com.chords.tv;
 
 import android.app.Activity;
 import android.app.UiModeManager;
+import android.content.ClipData;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -10,6 +11,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.view.KeyEvent;
 import android.view.inputmethod.InputMethodManager;
@@ -45,6 +47,9 @@ public class MainActivity extends Activity {
     private volatile boolean editing = false;
     // האם הסימון נמצא עכשיו על תיבת טקסט (תיבת החיפוש) - מתעדכן מתוך tv.js
     private volatile boolean textFocus = false;
+    // האתר מחכה לתמונות שהמשתמש בוחר (צילום מסך של פלייליסט, ב"ייבוא רשימת שירים")
+    private static final int PICK_FILES = 7;
+    private ValueCallback<Uri[]> picked;
 
     /** "חלון הדפדפן" שלנו: תופס את כפתור "חזור" עוד לפני שהמקלדת על המסך בולעת אותו. */
     private class TvWebView extends WebView {
@@ -74,6 +79,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String version() {
             return versionName();
+        }
+
+        /** האתר בודק כאן אם אפשר לבחור תמונה. בגרסאות ישנות הפונקציה לא קיימת. */
+        @JavascriptInterface
+        public boolean canPickFiles() {
+            return !isTv();
         }
 
         /** פותח דף של האתר שלנו בדפדפן של הטלפון: Google לא מאפשרת התחברות מתוך אפליקציה. */
@@ -172,7 +183,26 @@ public class MainActivity extends Activity {
         }
 
         // מאפשר חלונות אישור של האתר (למשל "למחוק את הפלייליסט?")
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            // האתר ביקש לבחור קובץ: פותחים את הבחירה של אנדרואיד. לא נדרשת הרשאה לגלריה.
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> done, FileChooserParams params) {
+                if (picked != null) picked.onReceiveValue(null);
+                picked = done;
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("image/*")
+                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                try {
+                    startActivityForResult(pick, PICK_FILES);
+                } catch (ActivityNotFoundException e) {
+                    picked = null;
+                    Toast.makeText(MainActivity.this, "לא נמצאה אפליקציית תמונות במכשיר", Toast.LENGTH_LONG).show();
+                    return false;
+                }
+                return true;
+            }
+        });
         // אנדרואיד מצייר מסגרת הדגשה גדולה סביב כל חלון הדפדפן כשאף כפתור בדף לא מסומן -
         // זה "הריבוע הצהוב הגדול". מכבים אותה; את הסימון בדף מצייר הקוד שלנו.
         if (android.os.Build.VERSION.SDK_INT >= 26) web.setDefaultFocusHighlightEnabled(false);
@@ -231,6 +261,25 @@ public class MainActivity extends Activity {
 
         // בדיקת עדכון חדש ב-GitHub (פעם אחת בכל פתיחה)
         new Updater(this).checkInBackground();
+    }
+
+    /** המשתמש בחר תמונות (או ביטל): מעבירים אותן לאתר. חייבים לענות גם בביטול, אחרת הכפתור לא יגיב שוב. */
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_FILES || picked == null) return;
+        Uri[] files = null;
+        if (result == RESULT_OK && data != null) {
+            ClipData many = data.getClipData();
+            if (many != null) {
+                files = new Uri[many.getItemCount()];
+                for (int i = 0; i < files.length; i++) files[i] = many.getItemAt(i).getUri();
+            } else if (data.getData() != null) {
+                files = new Uri[]{data.getData()};
+            }
+        }
+        picked.onReceiveValue(files);
+        picked = null;
     }
 
     private boolean isTv() {
