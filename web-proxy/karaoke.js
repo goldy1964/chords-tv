@@ -14,11 +14,12 @@
     '.kr-names div{margin-top:4px;color:var(--muted)}' +
     '.kr-scroll{padding:5px;margin:-5px}' +
     '.kr-scroll .bt-msg{padding:28px 4px;text-align:center}' +
+    '.kr-part{margin:22px 2px 10px;font-size:17px}.kr-part small{color:var(--muted);font-size:13px;font-weight:400}' +
     '.kr-best{position:absolute;top:6px;right:6px;background:var(--pill-main);color:#141414;border-radius:5px;padding:1px 7px;font-size:12px;font-weight:700}' +
     '@media(max-width:520px){.bt.kr{overflow:hidden;padding:0}.kr-scroll{overflow-y:auto;min-height:0}' +
     '.kr-box{max-height:82%;margin:auto 0 0;border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}}';
 
-  var make = window.ytParts.make, panel, poster, title, singer, msg, list, shownFor = '', request = 0, posterRequest = 0;
+  var make = window.ytParts.make, panel, poster, title, singer, msg, list, moreTitle, moreList, shownFor = '', request = 0, posterRequest = 0;
 
   function songText(selector) {
     var el = document.querySelector('.song-page .song-titles ' + selector);
@@ -44,7 +45,11 @@
     msg = make('div', 'bt-msg');
     msg.setAttribute('role', 'status');
     list = make('div', 'bt-list');
-    scroll.append(msg, list);
+    // מתחת לגרסאות עם המילים: פלייבק
+    moreTitle = make('h3', 'kr-part', '🎵 פלייבק ');
+    moreTitle.appendChild(make('small', '', 'ליווי לשירה, בדרך כלל בלי מילים על המסך'));
+    moreList = make('div', 'bt-list');
+    scroll.append(msg, list, moreTitle, moreList);
     box.append(head, scroll);
     panel.appendChild(box);
     panel.addEventListener('click', function (e) { if (e.target === panel) close(); });
@@ -79,7 +84,8 @@
     if (b) b.focus({ preventScroll: true });
   }
   function focusFirst() {
-    if (list.firstChild) list.firstChild.focus({ preventScroll: true });
+    var first = list.firstChild || moreList.firstChild;
+    if (first) first.focus({ preventScroll: true });
   }
 
   // ---------- בחירה ודירוג ----------
@@ -91,12 +97,19 @@
   }
   function seconds(length) { return length.split(':').reduce(function (sum, n) { return sum * 60 + Number(n); }, 0); }
 
-  // רק קריוקי של השיר הזה. "פלייבק" בכותרת, בלי "מילים", הוא בדרך כלל בלי מילים, וסרטון קצר מאוד הוא רק קטע לדוגמה.
-  function fits(v, name) {
-    var t = v.title;
+  // סרטון של השיר הזה, ולא קטע קצר לדוגמה
+  function sameSong(v, name) {
+    return share(name, v.title) >= 0.5 && seconds(v.length) >= 100 && !/דמו|\bdemo\b/i.test(v.title);
+  }
+  // קריוקי עם מילים. "פלייבק" בכותרת, בלי "מילים", הוא בדרך כלל בלי מילים על המסך.
+  function saysKaraoke(t) {
     return (/מילים|lyrics/i.test(t) ? /קריוקי|פלייבק|karaoke|playback|instrumental/i.test(t) : /קריוקי|karaoke/i.test(t) && !/פלייבק/.test(t)) &&
-      !/ליווי|דמו|\bdemo\b|(no|without) lyrics|ללא מילים|בלי מילים/i.test(t) &&
-      share(name, t) >= 0.5 && seconds(v.length) >= 100;
+      !/ליווי|(no|without) lyrics|ללא מילים|בלי מילים/i.test(t);
+  }
+  // בלי ליווי שנועד לנגנים (סולו, תווי גיטרה, סקסופון) ובלי הקלטות שכבר יש בהן שירה
+  function saysPlayback(t) {
+    return /פלייבק|ליווי|רק תזמורת|קריוקי|playback|instrumental|backing track|karaoke/i.test(t) &&
+      !/\bsolo\b|\btabs?\b|\bsax|guitarless|with (original )?vocals/i.test(t);
   }
   // הטובה ביותר: של אותו זמר, פופולרית, וקרובה למקור (לא בסולם אחר ולא בכלי אחד)
   function score(v, artist, place) {
@@ -137,38 +150,58 @@
     return Promise.race([check, giveUp]).catch(function () { return true; });
   }
 
-  function best(items, name, artist) {
-    var picked = items.filter(function (v) { return fits(v, name); })
-      .map(function (v, place) { return { v: v, score: score(v, artist, place) }; })
+  function ranked(items, artist) {
+    return items.map(function (v, place) { return { v: v, score: score(v, artist, place) }; })
       .sort(function (a, b) { return b.score - a.score; })
-      .slice(0, 12).map(function (x) { return x.v; });
-    return Promise.all(picked.map(hasWords)).then(function (ok) {
-      return picked.filter(function (v, i) { return ok[i]; });
+      .map(function (x) { return x.v; });
+  }
+  // מחלק את התוצאות לשתי רשימות מדורגות: קריוקי עם מילים, ופלייבק
+  function sort(items, name, artist) {
+    var same = items.filter(function (v) { return sameSong(v, name); });
+    var karaoke = ranked(same.filter(function (v) { return saysKaraoke(v.title); }), artist).slice(0, 12);
+    return Promise.all(karaoke.map(hasWords)).then(function (ok) {
+      var still = karaoke.filter(function (v, i) { return !ok[i]; });
+      var playback = same.filter(function (v) { return !saysKaraoke(v.title) && saysPlayback(v.title); });
+      return {
+        karaoke: karaoke.filter(function (v, i) { return ok[i]; }),
+        playback: ranked(playback.concat(still), artist).slice(0, 9),
+      };
     });
   }
 
-  function search(song, name, artist) {
-    var mine = ++request;
-    shownFor = '';
-    list.textContent = '';
-    msg.hidden = false;
-    msg.textContent = 'מחפש גרסאות קריוקי…';
-    var q = song + (/[א-ת]/.test(song) ? ' קריוקי' : ' karaoke');
-    fetch('/api/youtube?q=' + encodeURIComponent(q)).then(function (r) {
+  function youtube(words) {
+    return fetch('/api/youtube?q=' + encodeURIComponent(words)).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.json();
-    }).then(function (data) {
-      return best(data.items, name, artist);
-    }).then(function (items) {
+    }).then(function (data) { return data.items; });
+  }
+
+  function search(song, name, artist) {
+    var mine = ++request, hebrew = /[א-ת]/.test(song);
+    shownFor = '';
+    list.textContent = moreList.textContent = '';
+    moreTitle.hidden = true;
+    msg.hidden = false;
+    msg.textContent = 'מחפש גרסאות קריוקי…';
+    Promise.all([
+      youtube(song + (hebrew ? ' קריוקי' : ' karaoke')),
+      // בלי תוצאות הפלייבק עדיין יש מה להציג
+      youtube(song + (hebrew ? ' פלייבק' : ' instrumental')).catch(function () { return []; }),
+    ]).then(function (found) {
+      var ids = {};
+      return sort(found[0].concat(found[1]).filter(function (v) { return !ids[v.id] && (ids[v.id] = true); }), name, artist);
+    }).then(function (parts) {
       if (mine !== request) return;
-      msg.hidden = items.length > 0;
+      msg.hidden = parts.karaoke.length > 0;
       msg.textContent = 'לא נמצאה גרסת קריוקי עם מילים לשיר הזה.';
-      items.forEach(function (v, i) {
+      parts.karaoke.forEach(function (v, i) {
         var card = window.ytParts.card(v, choose);
         // בלי שם הזמר בכותרת אי אפשר לדעת שזה באמת אותו שיר, לכן לא ממליצים
         if (i === 0 && artist && share(artist, v.title) >= 0.5) card.querySelector('.bt-pic').appendChild(make('span', 'kr-best', '⭐ מומלץ'));
         list.appendChild(card);
       });
+      moreTitle.hidden = !parts.playback.length;
+      parts.playback.forEach(function (v) { moreList.appendChild(window.ytParts.card(v, choose)); });
       shownFor = song;
       focusFirst();
     }).catch(function () {
@@ -192,8 +225,8 @@
   }
   // אין עטיפה: התמונה של השיר המקורי ביוטיוב
   function videoPicture(name, artist) {
-    return fetch('/api/youtube?q=' + encodeURIComponent(name + ' ' + artist)).then(function (r) { return r.json(); }).then(function (data) {
-      var hit = data.items.filter(function (v) { return plain(v.title).indexOf(plain(name)) >= 0; })[0];
+    return youtube(name + ' ' + artist).then(function (items) {
+      var hit = items.filter(function (v) { return plain(v.title).indexOf(plain(name)) >= 0; })[0];
       return hit ? 'https://i.ytimg.com/vi/' + encodeURIComponent(hit.id) + '/mqdefault.jpg' : '';
     });
   }
