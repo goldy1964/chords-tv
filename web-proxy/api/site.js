@@ -4,6 +4,7 @@ import { TV_HEAD, patchTvLayout } from '../lib/tv-layout.js';
 import { CLEAR_SEARCH_HEAD, patchClearSearch } from '../lib/clear-search.js';
 import { WHATS_NEW } from '../lib/whats-new.js';
 import { MENU_LEFT } from '../lib/menu-left.js';
+import { SETTINGS_HEAD, patchSettings } from '../lib/settings-menu.js';
 import { patchSyncHook } from '../lib/sync-hook.js';
 
 const ORIGIN = 'https://chords-app-db8b6.web.app';
@@ -16,9 +17,11 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   // כפתור קריוקי במסך השיר (הקוד בקובץ karaoke.js, אחרי backing-track.js שהוא נשען עליו)
   '<script src="/karaoke.js" defer></script>' +
   // סנכרון פלייליסטים עם חשבון Google (הקובץ sync.js, גם הוא נשען על backing-track.js)
-  '<script src="/sync.js" defer></script>';
+  '<script src="/sync.js" defer></script>' +
+  // מסך ההגדרות (הקובץ settings.js, נשען על backing-track.js ועל sync.js)
+  '<script src="/settings.js" defer></script>';
 // "מספר גרסה" שנוסף לכתובת של קובצי הקוד, כדי שמכשירים ששמרו גרסה ישנה יטענו את החדשה. מעלים אותו בכל שינוי בקוד.
-const VERSION = '?fit=9';
+const VERSION = '?fit=10';
 // קובצי הקוד קוראים זה לזה בשמם. הכתובת חייבת להיות זהה בכולם, כולל מספר הגרסה: אחרת הדפדפן טוען
 // את האתר פעם שנייה, ומסך השיר נסגר (כך קרה בלחיצה על "שמור כ-PDF").
 const versionImports = (js) => js
@@ -44,13 +47,13 @@ export default async function handler(req, res) {
       let body = await r.text();
       body = body.split(OLD_PROXY).join(NEW_PROXY);
       if (/html/.test(type)) {
-        body = body.replace('</head>', () => TV_HEAD + CLEAR_SEARCH_HEAD + LIVE_SEARCH + MENU_LEFT + WHATS_NEW + '</head>');
+        body = body.replace('</head>', () => TV_HEAD + CLEAR_SEARCH_HEAD + SETTINGS_HEAD + LIVE_SEARCH + MENU_LEFT + WHATS_NEW + '</head>');
         // כתובת חדשה לקובץ הקוד של האתר, כדי שמכשירים ששמרו את הגרסה הישנה (האיטית) יטענו את המתוקנת
         body = body.replace(/(src="\/assets\/[^"]+\.js)"/, `$1${VERSION}"`);
       }
       // האצת חלוקה לטורים בסטרימרים חלשים: האתר מחפש גודל גופן מתאים בצעדים של חצי נקודה
       // (עד ~50 מדידות של כל השיר - 7-9 שניות בטלוויזיה). מחליפים בחיפוש בינארי (~6 מדידות), אותה תוצאה.
-      if (/javascript/.test(type)) body = versionImports(patchSyncHook(patchClearSearch(patchTvLayout(body.split(FIT_SLOW).join(FIT_FAST)))));
+      if (/javascript/.test(type)) body = versionImports(patchSettings(patchSyncHook(patchClearSearch(patchTvLayout(body.split(FIT_SLOW).join(FIT_FAST))))));
       return res.send(body);
     }
     return res.send(Buffer.from(await r.arrayBuffer()));

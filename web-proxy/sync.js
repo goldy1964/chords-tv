@@ -171,7 +171,7 @@
   setInterval(function () { if (Date.now() - touched < 600000) wake(); }, 60000);
 
   // ---------- המסך ----------
-  var make = window.ytParts.make, page, body, pairing = 0;
+  var make = window.ytParts.make, page, body, pairing = 0, back = null; // back = לאן חוזרים בסגירה, כשנפתח ממסך ההגדרות
   var CSS =
     '.sy{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:560px;margin:auto;padding-top:4vh;text-align:center;font-size:18px;line-height:1.5}' +
     '.sy h2{margin:0;font-size:26px}.sy p{margin:0}.sy small,.sy .sy-dim{color:var(--muted);font-size:15px}.sy a{color:inherit}' +
@@ -216,7 +216,8 @@
     if (first) first.focus({ preventScroll: true });
     menuHint(); // התפריט נשאר בדף גם כשהוא סגור, ולכן הברכה בו מתעדכנת אחרי התחברות והתנתקות
   }
-  function open() {
+  function open(onClose) {
+    back = onClose || null;
     showPage();
     home();
   }
@@ -235,11 +236,13 @@
     pairing++;
     page.hidden = true;
     window.ytParts.setBehind(false);
+    if (back) return back();
     var menu = document.querySelector('.menu-btn');
     if (menu) menu.focus({ preventScroll: true });
   }
   // הודעת סיום: נסגרת לבד וחוזרים למסך הראשי. אם המשתמש כבר עבר למסך אחר - לא נוגעים.
   function done(title, text) {
+    back = null;
     var here = ++pairing;
     fill(make('h2', '', title), make('p', '', text), button('סגור', close, 'sy-main'));
     setTimeout(function () { if (here === pairing && !page.hidden) close(); }, 4000);
@@ -332,6 +335,7 @@
   }
   // ברכה חד-פעמית, מיד אחרי שהמכשיר התחבר. נסגרת לבד.
   function welcome() {
+    back = null; // אחרי התחברות חוזרים ישר למסך הראשי
     var here = ++pairing, a = account() || {};
     var hi = make('div', 'sy-hi');
     hi.append(face(a, 'sy-face big'), make('h2', '', '🎉 ברכות על החיבור'));
@@ -347,7 +351,7 @@
     state = '';
     paint();
     sync().then(function (ok) {
-      if (ok) setTimeout(function () { if (here === pairing && !page.hidden && line.isConnected) close(); }, 2500);
+      if (ok) setTimeout(function () { if (here === pairing && !page.hidden && line.isConnected) { back = null; close(); } }, 2500);
     });
   }
   function askOut() {
@@ -434,9 +438,10 @@
   }
   function addMenuItem() {
     var panel = document.querySelector('.menu-panel');
-    if (!panel || panel.querySelector('.sy-open')) return;
+    if (!panel || panel.querySelector('.sy-card')) return;
+    if (!panel.querySelector('.menu-item')) return;
+    // השורה "סנכרון בין מכשירים" נמצאת במסך ההגדרות (settings.js). בתפריט היא רק אם גלגל ההגדרות לא נוסף לאתר.
     var after = Array.prototype.filter.call(panel.querySelectorAll('.menu-item'), function (b) { return /הפלייליסטים שלי/.test(b.textContent); })[0];
-    if (!after) return;
     var b = make('button', 'menu-item sy-open'), label = make('span', 'menu-text', 'סנכרון בין מכשירים');
     label.appendChild(make('small', '', hint()));
     b.append(make('span', 'menu-icon', '🔄'), label);
@@ -447,7 +452,7 @@
         open();
       });
     });
-    after.after(b);
+    if (after) after.after(b);
     panel.querySelector('.menu-head').after(card);
     paintCard();
   }
@@ -459,5 +464,5 @@
   sync().then(function (ok) {
     if (ok && justJoined && (!page || page.hidden)) { showPage(); welcome(); }
   });
-  window.__chordsSync = { sync: sync, merge: merge };
+  window.__chordsSync = { sync: sync, merge: merge, open: open, hint: hint };
 })();
