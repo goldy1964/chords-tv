@@ -37,3 +37,4 @@
 - `import-list.js` - הכפתור והמסך שבמסך הפלייליסטים. מדביקים שמות שירים (שורות, או טבלה עם עמודות של שיר ואמן), ולכל שיר מחפשים אקורדים דרך `/api/proxy`. שיר בעברית קודם ב-Tab4U, ואחרים קודם ב-Ultimate Guitar.
 - חיבור ל-Spotify: `spotify.js` (התחברות וקריאת פלייליסטים, ישירות מהדפדפן), `spotify.html` (הדף שאליו Spotify מחזירה), `api/spotify.js` (העברת האישור המוצפן מהטלפון לטלוויזיה). ה-Client ID כתוב ב-`spotify.js` ואינו סודי; אין Client secret. כל עוד הוא ריק, החיבור מוסתר.
 - ב-Spotify רשום ה-Redirect URI `https://chords-proxy.vercel.app/spotify`. Spotify מתירה את השימוש לבעל האפליקציה (עם Premium) ולעוד 5 משתמשים שמוסיפים ב-User Management.
+- קישור לשיר ב-Spotify בתיבת החיפוש: `spotify-song.js`. בלי התחברות: שם השיר מגיע מ-oEmbed הפתוח של Spotify (בלי שם האמן), ולכן הנגן הרשמי שלה מוצג מעל תוצאות החיפוש.

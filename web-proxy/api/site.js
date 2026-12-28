@@ -27,6 +27,8 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   // קריאת פלייליסט מ-Spotify, בשביל הייבוא (הקובץ spotify.js, חייב להיות לפני import-list.js)
   '<script src="/spotify.js" defer></script>' +
   '<script src="/import-list.js" defer></script>' +
+  // קישור לשיר ב-Spotify בתיבת החיפוש, בלי התחברות (הקובץ spotify-song.js)
+  '<script src="/spotify-song.js" defer></script>' +
   // הערות בפלייליסטים, והסולם וההגדרות שכל שיר זוכר (שניהם נשענים על backing-track.js ועל shared.js)
   '<script src="/notes.js" defer></script><script src="/song-settings.js" defer></script>';
 // "מספר גרסה" שנוסף לכתובת של קובצי הקוד, כדי שמכשירים ששמרו גרסה ישנה יטענו את החדשה. מעלים אותו בכל שינוי בקוד.
