@@ -1,6 +1,8 @@
 {
   "rewrites": [
     { "source": "/", "destination": "/api/site?path=" },
-    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js|karaoke\\.js).*)", "destination": "/api/site?path=:path" }
+    { "source": "/link", "destination": "/link.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js|karaoke\\.js|sync\\.js|link|privacy).*)", "destination": "/api/site?path=:path" }
   ]
 }

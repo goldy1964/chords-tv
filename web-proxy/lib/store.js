@@ -16,6 +16,19 @@ export async function redis(commands) {
   const out = await r.json();
   return out.map((x) => (x.error ? null : x.result));
 }
+// אותו דבר, אבל תקלה בפקודה היא שגיאה ולא תשובה ריקה. לחשבונות: אסור לבלבל "תקלה" עם "אין מידע".
+export async function redisStrict(commands) {
+  const r = await fetch(URL_.replace(/\/$/, '') + '/pipeline', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
+    body: JSON.stringify(commands),
+  });
+  if (!r.ok) throw new Error('store HTTP ' + r.status);
+  return (await r.json()).map((x) => {
+    if (x.error) throw new Error('store: ' + x.error);
+    return x.result;
+  });
+}
 
 // התאריך בישראל (YYYY-MM-DD) של רגע מסוים
 export function ilDate(d = new Date()) {

@@ -3,6 +3,7 @@
 import { TV_HEAD, patchTvLayout } from '../lib/tv-layout.js';
 import { CLEAR_SEARCH_HEAD, patchClearSearch } from '../lib/clear-search.js';
 import { WHATS_NEW } from '../lib/whats-new.js';
+import { patchSyncHook } from '../lib/sync-hook.js';
 
 const ORIGIN = 'https://chords-app-db8b6.web.app';
 const OLD_PROXY = 'https://chords-proxy.tommer1999.workers.dev';
@@ -12,7 +13,9 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   // לשונית Backing Track בתפריט הצדדי (הקוד בקובץ backing-track.js)
   '<script src="/backing-track.js" defer></script>' +
   // כפתור קריוקי במסך השיר (הקוד בקובץ karaoke.js, אחרי backing-track.js שהוא נשען עליו)
-  '<script src="/karaoke.js" defer></script>';
+  '<script src="/karaoke.js" defer></script>' +
+  // סנכרון פלייליסטים עם חשבון Google (הקובץ sync.js, גם הוא נשען על backing-track.js)
+  '<script src="/sync.js" defer></script>';
 // פונקציית התאמת הגופן לטורים, כפי שהיא באתר המקורי, ובגרסה מהירה עם אותה תוצאה
 const FIT_SLOW = 'function lt(e,t,n,r,i,a){let o=(e.clientWidth-t*(a-1))/a;for(let t=n;t>=r;t-=.5){e.style.fontSize=`${t}pt`;let n=e.scrollWidth>e.clientWidth+2,r=i&&[...e.querySelectorAll(`.tab-row`)].some(e=>e.scrollWidth>o+1);if(!n&&!r)return t}return 0}';
 const FIT_FAST = 'function lt(e,t,n,r,i,a){let o=(e.clientWidth-t*(a-1))/a,f=s=>{e.style.fontSize=`${s}pt`;return!(e.scrollWidth>e.clientWidth+2)&&!(i&&[...e.querySelectorAll(`.tab-row`)].some(e=>e.scrollWidth>o+1))},K=Math.floor((n-r)*2+1e-9);if(K<0)return 0;let C=window.__fitC||(window.__fitC={}),k=[a,n,r,i?1:0,t,e.clientWidth,e.clientHeight,e.className,e.getElementsByTagName(`*`).length].join(`|`),P=C[k];if(P===-1)return 0;if(P&&f(P))return P;if(!f(n-K*.5)){C[k]=-1;return 0}let hi=-1,lo=K;while(lo-hi>1){let m=(lo+hi)>>1;f(n-m*.5)?lo=m:hi=m}if(lo>K)return 0;C[k]=n-lo*.5;return n-lo*.5}';
@@ -35,11 +38,11 @@ export default async function handler(req, res) {
       if (/html/.test(type)) {
         body = body.replace('</head>', () => TV_HEAD + CLEAR_SEARCH_HEAD + LIVE_SEARCH + WHATS_NEW + '</head>');
         // כתובת חדשה לקובץ הקוד של האתר, כדי שמכשירים ששמרו את הגרסה הישנה (האיטית) יטענו את המתוקנת
-        body = body.replace(/(src="\/assets\/[^"]+\.js)"/, '$1?fit=7"');
+        body = body.replace(/(src="\/assets\/[^"]+\.js)"/, '$1?fit=8"');
       }
       // האצת חלוקה לטורים בסטרימרים חלשים: האתר מחפש גודל גופן מתאים בצעדים של חצי נקודה
       // (עד ~50 מדידות של כל השיר - 7-9 שניות בטלוויזיה). מחליפים בחיפוש בינארי (~6 מדידות), אותה תוצאה.
-      if (/javascript/.test(type)) body = patchClearSearch(patchTvLayout(body.split(FIT_SLOW).join(FIT_FAST)));
+      if (/javascript/.test(type)) body = patchSyncHook(patchClearSearch(patchTvLayout(body.split(FIT_SLOW).join(FIT_FAST))));
       return res.send(body);
     }
     return res.send(Buffer.from(await r.arrayBuffer()));

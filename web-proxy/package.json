@@ -1,1 +1,1 @@
-{ "name": "chords-web-proxy", "private": true, "type": "module" }
+{"name":"chords-web-proxy","private":true,"type":"module","dependencies":{"qrcode":"^1.5.4"}}
