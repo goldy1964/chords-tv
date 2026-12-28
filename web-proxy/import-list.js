@@ -155,6 +155,7 @@
     '.pl-view>.il-open{display:block;width:100%;margin:0 0 14px;padding:11px 14px;border:1px dashed var(--pill-border);border-radius:10px;background:none;color:var(--text);font:600 15px system-ui,sans-serif;cursor:pointer}' +
     '.il{max-width:760px;margin:0 auto;font-size:16px;line-height:1.5}.il p{margin:0 0 12px}.il .il-dim{color:var(--muted);font-size:14px}' +
     '.il textarea,.il input{box-sizing:border-box;width:100%;margin:0 0 12px;padding:11px 13px;border:1px solid var(--pill-border);border-radius:12px;background:var(--surface);color:var(--text);font:16px/1.5 system-ui,sans-serif}' +
+    '.il-field{display:block;margin:0 0 4px;font-weight:600}.il-field textarea,.il-field input{margin-top:6px;font-weight:400}.bt .il-link{display:block;margin-top:10px;padding:9px 16px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il textarea{height:34vh;min-height:130px;resize:vertical}' +
     '.bt .il-spot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:0;border-radius:999px;background:#1ed760;color:#08150c;font-weight:700}.il-logo{display:block;width:102px;height:32px;margin:0 0 14px;background:currentColor;-webkit-mask:url(/spotify-logo.svg) center/contain no-repeat;mask:url(/spotify-logo.svg) center/contain no-repeat}.il-lists .il-text b{white-space:normal}.il-pair{display:flex;align-items:center;gap:22px;margin:0 0 14px}.il-qr{flex:none;box-sizing:border-box;width:216px;padding:12px;border-radius:14px;background:#fff;line-height:0}.il-code{display:block;margin:0 0 12px;font:700 38px ui-monospace,monospace;letter-spacing:6px;direction:ltr;text-align:right}@media(max-width:560px){.il-pair{flex-direction:column}.il-code{text-align:center}}.il a{display:block;margin:0 0 12px;color:inherit}.bt .il-out{padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il .il-acts .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il button:disabled{opacity:.45}' +
@@ -213,38 +214,59 @@
     run++;
     var title = make('input'), area = make('textarea'), note = make('p', 'il-warn');
     title.value = name;
-    title.placeholder = 'שם לפלייליסט, למשל: הופעה ביום חמישי';
-    title.setAttribute('aria-label', 'שם לפלייליסט');
+    title.placeholder = 'למשל: הופעה ביום חמישי';
     area.value = text;
     area.dir = 'auto';
     area.placeholder = 'אני ואתה - אריק איינשטיין\nWonderwall - Oasis';
-    area.setAttribute('aria-label', 'רשימת השירים');
     note.setAttribute('role', 'status');
     note.hidden = true;
+    // קישור שהודבק באחד השדות: מסבירים מיד מה לעשות איתו. מחזיר true אם היה קישור.
+    function aboutLink() {
+      var all = title.value + '\n' + area.value, song = /https:\/\/open\.spotify\.com\/(?:[\w-]+\/)?track\/\S+/i.exec(all);
+      note.hidden = !/https?:\/\/|spotify:/i.test(title.value) && !(/https?:\/\/|spotify:/i.test(area.value) && !parse(area.value).length);
+      if (note.hidden) return false;
+      note.textContent = song ? 'זה קישור לשיר אחד, ומחפשים אותו בתיבת החיפוש. '
+        : /spotify/i.test(all) ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".'
+          : 'זה קישור של Spotify, ואי אפשר לקרוא ממנו את השירים. כתוב או הדבק בתיבה הגדולה את שמות השירים, שיר בכל שורה.')
+        : 'כאן מדביקים שמות של שירים, ולא קישורים. שיר בכל שורה.';
+      if (song) note.append(button('חפש את השיר הזה', function () {
+        close();
+        var box = document.querySelector('form.search-pill input'); // משם ממשיך spotify-song.js
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, song[0]);
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+      }, 'il-link'));
+      return true;
+    }
     var acts = make('div', 'il-acts'), go = button('מצא אקורדים', function () {
-      var songs = parse(area.value);
       if (spotify.ready && spotify.playlistId(area.value)) return fromSpotify(title.value.trim(), area.value);
-      note.hidden = false;
+      if (aboutLink()) return;
+      var songs = parse(area.value);
       if (!songs.length) {
-        note.textContent = /spotify\.com\/([\w-]+\/)?track\//i.test(area.value) ? 'זה קישור לשיר אחד. הדבק אותו בתיבת החיפוש שבמסך הראשי.'
-          : /spotify/i.test(area.value)
-          ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".' : 'מקישור לפלייליסט אי אפשר לקרוא את השירים. הדבק את שמות השירים, שיר בכל שורה.')
-          : 'הדבק קודם את שמות השירים, שיר בכל שורה.';
+        note.hidden = false;
+        note.textContent = 'כתוב או הדבק קודם את שמות השירים בתיבה הגדולה, שיר בכל שורה.';
+        area.focus();
         return;
       }
       search(title.value.trim() || 'רשימה מיובאת', songs, area.value, songs.length);
     }, 'il-main');
+    function field(text, input) {
+      var l = make('label', 'il-field', text);
+      l.append(input);
+      return l;
+    }
+    [title, area].forEach(function (x) { x.addEventListener('input', aboutLink); });
+    title.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
     acts.append(go);
     var green = spotify.ready && button(spotify.signedIn() ? '♫ הפלייליסטים שלי ב-Spotify' : '♫ התחבר ל-Spotify ובחר פלייליסט', function () { fromSpotify(title.value.trim(), ''); }, 'il-spot');
     fill([
       green,
-      make('p', '', (green ? 'או הדבק קישור לפלייליסט ב-Spotify, או רשימה' : 'הדבק כאן רשימה') + ', שיר בכל שורה: שם השיר, מקף, ושם האמן. האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
+      make('p', '', (green ? 'או הדבק קישור לפלייליסט ב-Spotify, או רשימת שירים.' : 'כתוב או הדבק שמות של שירים, שיר בכל שורה: שם השיר, מקף, ושם הזמר.') + ' האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
       tv ? make('p', 'il-warn', 'בטלוויזיה קשה להקליד רשימה. נוח יותר לייבא בטלפון או במחשב, ועם סנכרון הפלייליסט יופיע גם כאן.') : null,
-      title, area, note, acts,
+      field('השירים', area), field('שם לפלייליסט החדש (לא חובה)', title), note, acts,
       make('p', 'il-dim', 'אפשר גם להדביק טבלה עם עמודות של שיר ואמן. עד ' + MAX + ' שירים בפעם אחת.'),
       spotify.signedIn() ? button('התנתק מ-Spotify', function () { spotify.signOut(); start(title.value, area.value); }, 'il-out') : null,
     ]);
-    (green || (tv ? go : title)).focus({ preventScroll: true });
+    (green || (tv ? go : area)).focus({ preventScroll: true });
   }
 
   // ---------- קישור של Spotify ----------
