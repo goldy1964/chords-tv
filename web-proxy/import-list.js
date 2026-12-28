@@ -148,6 +148,7 @@
   }
 
   // ---------- המסך ----------
+  var spotify = window.spotifyList || { signedIn: function () { return false; } }; // אם הקובץ לא נטען, ההדבקה עדיין עובדת
   var make = window.ytParts.make, page, body, run = 0, rows = [], tv = false;
   try { tv = / TV$/.test(window.ChordsTvApp.model()); } catch (e) { /* דפדפן רגיל */ }
   var CSS =
@@ -155,7 +156,7 @@
     '.il{max-width:760px;margin:0 auto;font-size:16px;line-height:1.5}.il p{margin:0 0 12px}.il .il-dim{color:var(--muted);font-size:14px}' +
     '.il textarea,.il input{box-sizing:border-box;width:100%;margin:0 0 12px;padding:11px 13px;border:1px solid var(--pill-border);border-radius:12px;background:var(--surface);color:var(--text);font:16px/1.5 system-ui,sans-serif}' +
     '.il textarea{height:34vh;min-height:130px;resize:vertical}' +
-    '.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
+    '.bt .il-spot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:0;border-radius:999px;background:#1ed760;color:#08150c;font-weight:700}.il-pair{display:flex;align-items:center;gap:22px;margin:0 0 14px}.il-qr{flex:none;box-sizing:border-box;width:216px;padding:12px;border-radius:14px;background:#fff;line-height:0}.il-code{display:block;margin:0 0 12px;font:700 38px ui-monospace,monospace;letter-spacing:6px;direction:ltr;text-align:right}@media(max-width:560px){.il-pair{flex-direction:column}.il-code{text-align:center}}.il a{display:block;margin:0 0 12px;color:inherit}.bt .il-out{padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il .il-acts .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il button:disabled{opacity:.45}' +
     '.il-warn{color:#ffb340}[data-theme=light] .il-warn{color:#a35200}' +
     '.il-rows{display:flex;flex-direction:column;gap:7px;margin:0 0 16px;padding:0;list-style:none}' +
@@ -178,23 +179,27 @@
     page.scrollTop = 0;
   }
   function open() {
+    show();
+    start('', '');
+  }
+  function show() {
     if (!page) {
       page = make('div', 'bt');
       page.dir = 'rtl';
       body = make('div', 'il');
-      page.append(window.ytParts.head('ייבוא רשימת שירים', 'סגור ייבוא', close), body);
+      page.append(window.ytParts.head('ייבוא רשימת שירים', 'סגור ייבוא', function () { close(); }), body);
       document.body.appendChild(page);
     }
     page.hidden = false;
     window.ytParts.setBehind(true);
-    start('', '');
   }
-  function close() {
+  function close(saved) {
     run++;
     page.hidden = true;
     window.ytParts.setBehind(false);
-    var b = document.querySelector('.il-open');
+    var b = document.querySelector('.il-open') || !saved && document.querySelector('.menu-btn');
     if (b) b.focus({ preventScroll: true });
+    else if (saved) document.querySelector('.my-songs').click(); // חזרנו מ-Spotify למסך הבית: מראים את הפלייליסט החדש
   }
 
   function start(name, text) {
@@ -211,27 +216,108 @@
     note.hidden = true;
     var acts = make('div', 'il-acts'), go = button('מצא אקורדים', function () {
       var songs = parse(area.value);
+      if (spotify.ready && spotify.playlistId(area.value)) return fromSpotify(title.value.trim(), area.value);
       note.hidden = false;
       if (!songs.length) {
         note.textContent = /spotify/i.test(area.value)
-          ? 'קישור של Spotify עוד לא נתמך. הדבק את שמות השירים, שיר בכל שורה.'
+          ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".' : 'קישור של Spotify עוד לא נתמך. הדבק את שמות השירים, שיר בכל שורה.')
           : 'הדבק קודם את שמות השירים, שיר בכל שורה.';
         return;
       }
-      search(title.value.trim() || 'רשימה מיובאת', songs, area.value);
+      search(title.value.trim() || 'רשימה מיובאת', songs, area.value, songs.length);
     }, 'il-main');
     acts.append(go);
+    var green = spotify.ready && button(spotify.signedIn() ? '♫ הפלייליסטים שלי ב-Spotify' : '♫ התחבר ל-Spotify ובחר פלייליסט', function () { fromSpotify(title.value.trim(), ''); }, 'il-spot');
     fill([
-      make('p', '', 'הדבק כאן רשימה, שיר בכל שורה: שם השיר, מקף, ושם האמן. האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
+      green,
+      make('p', '', (green ? 'או הדבק קישור לפלייליסט ב-Spotify, או רשימה' : 'הדבק כאן רשימה') + ', שיר בכל שורה: שם השיר, מקף, ושם האמן. האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
       tv ? make('p', 'il-warn', 'בטלוויזיה קשה להקליד רשימה. נוח יותר לייבא בטלפון או במחשב, ועם סנכרון הפלייליסט יופיע גם כאן.') : null,
       title, area, note, acts,
       make('p', 'il-dim', 'אפשר גם להדביק טבלה עם עמודות של שיר ואמן. עד ' + MAX + ' שירים בפעם אחת.'),
+      spotify.signedIn() ? button('התנתק מ-Spotify', function () { spotify.signOut(); start(title.value, area.value); }, 'il-out') : null,
     ]);
-    (tv ? go : title).focus({ preventScroll: true });
+    (green || (tv ? go : title)).focus({ preventScroll: true });
   }
 
-  function search(name, songs, text) {
-    var mine = ++run, cut = songs.length - MAX, done = 0, at = 0;
+  // ---------- קישור של Spotify ----------
+  var WHY = {
+    denied: 'Spotify לא אישרה את הקריאה. היא מתירה אותה רק לבעל האפליקציה ולעוד 5 אנשים שהוא הוסיף. אפשר תמיד להדביק את שמות השירים.',
+    missing: 'Spotify לא מצאה את הפלייליסט. אולי הוא פרטי, או רשימה ש-Spotify עצמה עורכת, ואותן אי אפשר לקרוא.',
+    busy: 'Spotify לא ענתה. נסה שוב בעוד כמה דקות.',
+    late: 'תוקף הברקוד הסתיים.',
+    empty: 'אין בפלייליסט הזה שירים.',
+  };
+  // link ריק: מציגים את הפלייליסטים של המשתמש, והוא בוחר מתוכם
+  function fromSpotify(name, link) {
+    var app = window.ChordsTvApp, mine = ++run;
+    var back = button('חזרה', function () { start(name, link); });
+    function alive() { return mine === run; }
+    function say(text, main, extra) {
+      var acts = make('div', 'il-acts'), p = make('p', '', text);
+      p.setAttribute('role', 'status');
+      if (main) acts.append(main);
+      acts.append(back);
+      fill([p, extra, acts]);
+      acts.firstChild.focus({ preventScroll: true });
+    }
+    function wrong(e) {
+      if (!alive()) return;
+      if (e.kind === 'login') login(); else say(WHY[e.kind] || WHY.busy, button('נסה שוב', function () { fromSpotify(name, link); }, 'il-main'));
+    }
+    function login() {
+      if (app) return remote();
+      say('התחבר פעם אחת לחשבון Spotify שלך. הסיסמה מוקלדת רק אצל Spotify, והאישור הוא לקריאת פלייליסטים בלבד.',
+        button('התחבר ל-Spotify', function () { spotify.signIn({ name: name, link: link }); }, 'il-main'));
+    }
+    // באפליקציה (בטלוויזיה ובטלפון) מאשרים בדפדפן, והאישור חוזר לכאן לבד
+    function remote() {
+      say('מכין את החיבור…');
+      spotify.remote().then(function (r) {
+        if (!alive()) return;
+        var box = make('div', 'il-pair'), qr = make('div', 'il-qr'), text = make('div');
+        qr.innerHTML = r.qr; // ציור הברקוד, מהשרת שלנו
+        text.append(make('p', '', tv ? 'סרוק את הברקוד במצלמת הטלפון, ואשר שם את החיבור.' : 'לחץ על הכפתור ואשר בדפדפן. אפשר גם לסרוק את הברקוד מטלפון אחר.'),
+          make('p', '', 'ודא שבטלפון מופיע המספר:'), make('b', 'il-code', r.check),
+          make('p', 'il-dim', 'מתחברים פעם אחת. המסך הזה יתעדכן לבד.'));
+        box.append(qr, text);
+        say(tv ? 'חיבור ל-Spotify בלי להקליד סיסמה בשלט' : 'חיבור ל-Spotify',
+          !tv && app.openBrowser ? button('התחבר בדפדפן', function () { app.openBrowser(r.link); }, 'il-main') : null, box);
+        return r.wait(alive).then(function () { if (alive()) fromSpotify(name, link); });
+      }).catch(wrong);
+    }
+    if (!spotify.signedIn()) return login();
+    if (link) return read(spotify.playlistId(link), link);
+    say('מביא את הפלייליסטים שלך מ-Spotify…');
+    spotify.lists().then(function (all) {
+      if (!alive()) return;
+      if (!all.length) return say('אין פלייליסטים בחשבון Spotify הזה.');
+      var ul = make('ul', 'il-rows'), acts = make('div', 'il-acts');
+      all.forEach(function (p) {
+        var li = make('li', 'il-row'), text = make('span', 'il-text'), title = make('b', '', p.name);
+        var b = button('', function () { mine = ++run; read(p.id, ''); }, 'il-top');
+        title.dir = 'auto';
+        text.append(title, make('small', '', p.count >= 0 ? (p.count === 1 ? 'שיר אחד' : p.count + ' שירים') : ''));
+        b.append(make('span', 'il-mark', '♫'), text);
+        li.append(b);
+        ul.append(li);
+      });
+      acts.append(back);
+      fill([make('p', '', 'הפלייליסטים שלך ב-Spotify. בחר אחד, והאפליקציה תמצא לו אקורדים.'), ul, acts]);
+      ul.querySelector('button').focus({ preventScroll: true });
+    }).catch(wrong);
+
+    function read(id, text) {
+      say('קורא את הפלייליסט מ-Spotify…');
+      spotify.load(id).then(function (list) {
+        if (!alive()) return;
+        if (!list.songs.length) return say(WHY.empty);
+        search(name || list.name || 'רשימה מ-Spotify', list.songs, text, list.total, 'https://open.spotify.com/playlist/' + id);
+      }).catch(wrong);
+    }
+  }
+
+  function search(name, songs, text, total, source) {
+    var mine = ++run, cut = total - MAX, done = 0, at = 0;
     songs = songs.slice(0, MAX);
     var status = make('p'), list = make('ol', 'il-rows'), acts = make('div', 'il-acts');
     status.setAttribute('role', 'status');
@@ -244,7 +330,9 @@
       draw(row);
       return row;
     });
-    fill([status, cut > 0 ? make('p', 'il-warn', 'הרשימה ארוכה: נלקחו ' + MAX + ' השירים הראשונים, ו-' + cut + ' לא נכללו.') : null, acts, list]);
+    var from = source && make('a', 'il-dim', 'שמות השירים מ-Spotify: ' + name);
+    if (from) { from.href = source; from.target = '_blank'; from.rel = 'noopener'; }
+    fill([status, from, cut > 0 ? make('p', 'il-warn', 'הרשימה ארוכה: נלקחו ' + MAX + ' השירים הראשונים, ו-' + cut + ' לא נכללו.') : null, acts, list]);
     acts.lastChild.focus({ preventScroll: true });
     function count() {
       if (mine !== run) return;
@@ -356,7 +444,7 @@
       return;
     }
     if (window.__setPlaylists) window.__setPlaylists(lists); else location.reload();
-    close();
+    close(true);
   }
 
   // ---------- הכפתור במסך הפלייליסטים ----------
@@ -366,8 +454,27 @@
     if (!form || old) return;
     form.after(button('⬇ ייבוא רשימת שירים', open, 'il-open'));
   }
+  // "חיבור ל-Spotify" בתפריט הצדדי: ישר אל הפלייליסטים, או אל ההתחברות
+  function addMenuItem() {
+    var panel = document.querySelector('.menu-panel');
+    if (!spotify.ready || !panel || panel.querySelector('.il-menu')) return;
+    var items = panel.querySelectorAll('.menu-item:not(.tv-exit)');
+    if (!items.length) return;
+    var b = make('button', 'menu-item il-menu'), label = make('span', 'menu-text', 'חיבור ל-Spotify');
+    label.appendChild(make('small', '', 'אקורדים לפלייליסטים שלך'));
+    b.append(make('span', 'menu-icon', '♫'), label);
+    b.addEventListener('click', function () {
+      panel.querySelector('.menu-head button').click();
+      show();
+      fromSpotify('', '');
+    });
+    items[items.length - 1].after(b);
+  }
   document.head.appendChild(make('style', '', CSS));
-  new MutationObserver(addButton).observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(function () { addButton(); addMenuItem(); }).observe(document.documentElement, { childList: true, subtree: true });
   addButton();
+  addMenuItem();
+  var waiting = spotify.ready && spotify.pending(); // חזרנו עכשיו מההתחברות ל-Spotify: ממשיכים מאותו מקום
+  if (waiting) { show(); fromSpotify(waiting.name, waiting.link); }
   window.__importList = { parse: parse, look: look };
 })();

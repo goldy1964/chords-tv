@@ -23,6 +23,8 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   // מסך ההגדרות (הקובץ settings.js, נשען על backing-track.js ועל sync.js)
   '<script src="/settings.js" defer></script>' +
   // ייבוא רשימת שירים במסך הפלייליסטים (הקובץ import-list.js, גם הוא נשען על backing-track.js)
+  // קריאת פלייליסט מ-Spotify, בשביל הייבוא (הקובץ spotify.js, חייב להיות לפני import-list.js)
+  '<script src="/spotify.js" defer></script>' +
   '<script src="/import-list.js" defer></script>';
 // "מספר גרסה" שנוסף לכתובת של קובצי הקוד, כדי שמכשירים ששמרו גרסה ישנה יטענו את החדשה. מעלים אותו בכל שינוי בקוד.
 const VERSION = '?fit=12';

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#121214">
+<title>חיבור ל-Spotify - אקורדים</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#121214;color:#f4f4f5;font:18px/1.55 system-ui,sans-serif}main{width:min(380px,100%);padding:24px;box-sizing:border-box;text-align:center}a,button{display:block;box-sizing:border-box;width:100%;border:0;font:inherit;cursor:pointer;margin-top:16px;padding:13px 22px;border-radius:999px;background:#ffb340;color:#141414;font-weight:600;text-decoration:none}</style>
+</head>
+<body>
+<main><p id="m" role="status">מתחבר ל-Spotify…</p></main>
+<script src="/spotify.js"></script>
+<script>
+(function () {
+var S = window.spotifyList, m = document.getElementById('m'), device = location.hash.slice(1);
+// הגיעו מהברקוד שבטלוויזיה: קודם מוודאים שזה המסך הנכון, ורק אז עוברים ל-Spotify
+if (/^[\w-]{87}$/.test(device)) {
+  S.check(device).then(function (n) {
+    var go = document.createElement('button');
+    m.innerHTML = '<b style="font-size:24px">לחבר את האפליקציה ל-Spotify?</b><br>ודא שבמסך שסרקת מופיע המספר:<br><b style="font-size:40px;letter-spacing:6px" dir="ltr">' + n + '</b><br><small>אם המספר שונה, או שלא סרקת מסך שלך, סגור את הדף. האישור הוא לקריאת הפלייליסטים בלבד.</small>';
+    go.textContent = 'כן, המשך ל-Spotify';
+    go.onclick = function () { S.signIn(null, device); };
+    m.after(go);
+  });
+  return;
+}
+S.finish().then(function (sent) {
+  if (!sent) return location.replace('/');
+  m.innerHTML = '<b style="font-size:24px">✓ מחובר ל-Spotify</b><br>אפשר לסגור את הדף הזה ולחזור לאפליקציה. היא תתעדכן לבד.';
+}, function (e) {
+  S.pending();
+  m.textContent = e.kind === 'refused' ? 'ההתחברות ל-Spotify בוטלה.' : 'ההתחברות ל-Spotify לא הצליחה. חזור לאפליקציה ונסה שוב.';
+  var a = document.createElement('a');
+  a.href = '/';
+  a.textContent = 'חזרה לאפליקציה';
+  document.querySelector('main').appendChild(a);
+});
+})();
+</script>
+</body></html>
