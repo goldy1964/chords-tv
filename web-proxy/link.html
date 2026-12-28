@@ -34,6 +34,12 @@ button,.go{box-sizing:border-box;display:flex;align-items:center;justify-content
   }
   function fill() { box.textContent = ''; for (var i = 0; i < arguments.length; i++) if (arguments[i]) box.appendChild(arguments[i]); }
   function say(icon, title, text, extra) { fill(el('div', icon, 'icon'), el('h1', title), el('p', text), extra); }
+  // סוף התהליך: עוברים לבד למסך הראשי
+  function finish(icon, title, text) {
+    var go = function () { location.replace('/'); };
+    say(icon, title, text, el('button', 'למסך הראשי', 'main', go));
+    setTimeout(go, 5000);
+  }
   function askCode(note) {
     var f = document.createElement('form'), i = document.createElement('input'), b = el('button', 'המשך', 'main');
     i.setAttribute('aria-label', 'הקוד מהמסך');
@@ -59,7 +65,7 @@ button,.go{box-sizing:border-box;display:flex;align-items:center;justify-content
     var ok = el('button', 'כן, חבר את המכשיר', 'main', function () {
       ok.disabled = true;
       fetch('/api/auth/approve', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Chords': '1' }, body: JSON.stringify({ code: code }) }).then(function (r) {
-        if (r.ok) say('✅', 'המכשיר מחובר', 'אפשר לחזור אליו. הפלייליסטים יופיעו בו בעוד כמה שניות.');
+        if (r.ok) finish('✅', 'המכשיר מחובר', 'אפשר לחזור אליו. הפלייליסטים יופיעו בו בעוד כמה שניות.');
         else if (r.status === 404 || r.status === 409) askCode('תוקף הקוד הסתיים. בקש קוד חדש במכשיר והקלד אותו כאן.');
         else oops();
       }, oops);
@@ -69,7 +75,7 @@ button,.go{box-sizing:border-box;display:flex;align-items:center;justify-content
       el('p', 'אשר רק אם זה אותו קוד בדיוק, ורק אם המכשיר נמצא מולך. הוא יוכל לראות ולשנות את הפלייליסטים שלך.'),
       el('small', 'החשבון: ' + info.email), ok,
       el('button', 'חשבון אחר', '', function () { location.href = '/api/auth/start?c=' + code; }),
-      el('button', 'ביטול', '', function () { say('👋', 'בוטל', 'המכשיר לא חובר. אפשר לסגור את הדף.'); }));
+      el('button', 'ביטול', '', function () { finish('👋', 'בוטל', 'המכשיר לא חובר.'); }));
   }
   var error = q.get('error');
   if (error) return login(error === 'cancelled' ? 'ההתחברות בוטלה. אפשר לנסות שוב.' : 'ההתחברות לא הצליחה. נסה שוב.');
