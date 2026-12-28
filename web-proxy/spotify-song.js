@@ -58,7 +58,8 @@
       player.title = 'Spotify: ' + d.title;
       player.allow = 'encrypted-media; clipboard-write; fullscreen; picture-in-picture';
       box.appendChild(player);
-      type(input, window.__importList ? window.__importList.plain(d.title) : d.title);
+      var tools = window.__importList;
+      type(input, tools && tools.plain ? tools.plain(d.title) : d.title); // בלי תוספות כמו "Remastered"
       form.requestSubmit();
       input.blur(); // סוגר את המקלדת, כדי שיראו את התוצאות
     }).catch(function () {
