@@ -231,7 +231,7 @@
       panel.querySelector('.menu-head button').click();
       open();
     });
-    items[items.length - 1].after(b);
+    items[0].after(b); // מיד אחרי "חיפוש"
   }
   // החלקים שמשותפים עם חלונית הקריוקי (karaoke.js)
   window.ytParts = { make: make, head: head, card: card, playOnly: playOnly, setBehind: setBehind };
