@@ -45,7 +45,7 @@ async function callback(req, res) {
   });
   if (!r.ok) {
     console.log('google token failed', r.status);
-    return fail('google');
+    return fail(r.status === 401 ? 'config' : 'google'); // 401: המפתח שלנו עצמו לא תקין
   }
   // התשובה הגיעה ישירות מ-Google בחיבור מאובטח, ולכן מספיק לבדוק שהיא מיועדת לנו ובתוקף
   const t = JSON.parse(Buffer.from(String((await r.json()).id_token).split('.')[1], 'base64url').toString());
