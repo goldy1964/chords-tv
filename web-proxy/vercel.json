@@ -3,6 +3,6 @@
     { "source": "/", "destination": "/api/site?path=" },
     { "source": "/link", "destination": "/link.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
-    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js|karaoke\\.js|sync\\.js|shared\\.js|settings\\.js|import-list\\.js|link|privacy).*)", "destination": "/api/site?path=:path" }
+    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js|karaoke\\.js|sync\\.js|shared\\.js|settings\\.js|import-list\\.js|notes\\.js|song-settings\\.js|link|privacy).*)", "destination": "/api/site?path=:path" }
   ]
 }

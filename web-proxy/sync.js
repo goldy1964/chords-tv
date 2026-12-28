@@ -24,9 +24,10 @@
     return out;
   }
   // המכשיר נותק או עבר לחשבון אחר: מה ששייך לאחרים יורד ממנו, ומה ששייך למשתמש נשאר
-  function forgetShared() {
+  function forgetShared(keepMySet) {
     var notMine = foreign(), list = read('playlists', []), keep = list.filter(function (p) { return !notMine[p.id]; });
     localStorage.removeItem('shared');
+    if (!keepMySet) localStorage.removeItem('mySet');
     if (keep.length !== list.length) setPlaylists(keep);
   }
   function setPlaylists(list) {
@@ -39,7 +40,7 @@
       var k = localStorage.key(i), n = Number(localStorage.getItem(k));
       if (k.indexOf('bpm:') === 0 && k.length > 4 && n >= 30 && n <= 240) bpm[k.slice(4)] = Math.round(n);
     }
-    return { pl: Array.isArray(list) ? list.filter(function (p) { return p && p.id && Array.isArray(p.songs) && !notMine[p.id]; }) : [], bpm: bpm };
+    return { pl: Array.isArray(list) ? list.filter(function (p) { return p && p.id && Array.isArray(p.songs) && !notMine[p.id]; }) : [], bpm: bpm, my: read('mySet', {}) };
   }
   function apply(now, next) {
     if (!samePl(now.pl, next.pl)) {
@@ -47,16 +48,17 @@
       setPlaylists(next.pl.concat(read('playlists', []).filter(function (p) { return notMine[p.id]; })));
     }
     for (var url in next.bpm) if (next.bpm[url] !== now.bpm[url]) write('bpm:' + url, String(next.bpm[url]));
+    if (!sameMy(now.my, next.my)) write('mySet', next.my);
   }
 
   // ---------- איחוד ----------
   // base = המצב בסנכרון האחרון, mine = המכשיר הזה, theirs = החשבון. לפי base יודעים מי שינה מה:
   // מה שהשתנה בצד אחד מתקבל, ומה שהשתנה בשני הצדדים מתאחד. אם צד אחד מחק והשני שינה - לא מוחקים.
   function sameList(a, b) {
-    return a === b || !!(a && b && a.name === b.name && sameSongs(a.songs, b.songs));
+    return a === b || !!(a && b && a.name === b.name && (a.note || '') === (b.note || '') && sameSongs(a.songs, b.songs));
   }
   function sameSongs(a, b) {
-    return a.length === b.length && a.every(function (s, i) { return s.url === b[i].url; });
+    return a.length === b.length && a.every(function (s, i) { return s.url === b[i].url && sameSong(s, b[i]); });
   }
   function samePl(a, b) {
     return a.length === b.length && a.every(function (p, i) { return p.id === b[i].id && sameList(p, b[i]); });
@@ -71,11 +73,62 @@
     return m;
   }
   function has(songs, url) { return songs.some(function (s) { return s.url === url; }); }
+  // ההערה (note) וההגדרות (set) של שיר. הסולם שייך לגרסה, לכן שניהם יחד הם פריט אחד.
+  function parts(set) {
+    var out = {};
+    set = set || {};
+    if (set.key !== undefined || set.v) out.key = [set.key, set.v];
+    ['repeats', 'inferred'].forEach(function (n) { if (set[n] !== undefined) out[n] = set[n]; });
+    ['tv', 'phone', 'pc'].forEach(function (d) {
+      ['font', 'cols', 'adj'].forEach(function (n) { if (set[d] && set[d][n] !== undefined) out[d + '.' + n] = set[d][n]; });
+    });
+    return out;
+  }
+  function whole(p) {
+    var set = {};
+    for (var n in p) {
+      var at = n.split('.');
+      if (n === 'key') { if (p.key[0] !== undefined) set.key = p.key[0]; if (p.key[1]) set.v = p.key[1]; }
+      else if (at[1]) { set[at[0]] = set[at[0]] || {}; set[at[0]][at[1]] = p[n]; }
+      else set[n] = p[n];
+    }
+    return Object.keys(set).length ? set : undefined;
+  }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function stamp(set) { // אותן הגדרות נותנות אותו טקסט, בלי קשר לסדר שבו נשמרו
+    var p = parts(set);
+    return JSON.stringify(Object.keys(p).sort().map(function (n) { return [n, p[n]]; }));
+  }
+  function sameSong(a, b) { return (a.note || '') === (b.note || '') && stamp(a.set) === stamp(b.set); }
+  function sameMy(a, b) {
+    var k = Object.keys(a);
+    return k.length === Object.keys(b).length && k.every(function (at) { return b[at] && stamp(a[at]) === stamp(b[at]); });
+  }
+  function joinSet(base, mine, theirs) {
+    var b = parts(base), m = parts(mine), t = parts(theirs), out = {};
+    [t, m].forEach(function (o) {
+      for (var n in o) { var pick = same(m[n], b[n]) ? t[n] : m[n]; if (pick !== undefined) out[n] = pick; }
+    });
+    return whole(out);
+  }
+  function joinMy(base, mine, theirs) {
+    var out = {};
+    [theirs, mine].forEach(function (o) {
+      for (var at in o) { var set = joinSet(base[at], mine[at], theirs[at]); if (set) out[at] = set; }
+    });
+    return out;
+  }
+  function song(songs, url) { return songs.filter(function (s) { return s.url === url; })[0]; }
+  function sameUrls(a, b) { return a.length === b.length && a.every(function (s, i) { return s.url === b[i].url; }); }
   function joinSongs(base, mine, theirs) {
-    if (sameSongs(mine, base)) return theirs;
-    if (sameSongs(theirs, base)) return mine;
-    return theirs.filter(function (s) { return has(mine, s.url) || !has(base, s.url); })
-      .concat(mine.filter(function (s) { return !has(theirs, s.url) && !has(base, s.url); }));
+    var list = sameUrls(mine, base) ? theirs : sameUrls(theirs, base) ? mine
+      : theirs.filter(function (s) { return has(mine, s.url) || !has(base, s.url); })
+        .concat(mine.filter(function (s) { return !has(theirs, s.url) && !has(base, s.url); }));
+    return list.map(function (s) {
+      var m = song(mine, s.url), t = song(theirs, s.url), b = song(base, s.url) || {};
+      if (!m || !t || sameSong(m, t)) return s;
+      return { url: s.url, title: s.title, artist: s.artist, note: (m.note || '') !== (b.note || '') ? m.note : t.note, set: joinSet(b.set, m.set, t.set) };
+    });
   }
   function joinOne(base, mine, theirs) {
     if (sameList(mine, theirs)) return mine;
@@ -84,7 +137,7 @@
     if (!mine || !theirs) return mine || theirs;
     var b = base || { name: theirs.name, songs: [] };
     return {
-      id: mine.id, name: mine.name !== b.name ? mine.name : theirs.name,
+      id: mine.id, name: mine.name !== b.name ? mine.name : theirs.name, note: (mine.note || '') !== (b.note || '') ? mine.note : theirs.note,
       songs: joinSongs(b.songs, mine.songs, theirs.songs), addedAt: Math.max(mine.addedAt || 0, theirs.addedAt || 0),
     };
   }
@@ -100,7 +153,7 @@
     [theirs.bpm, mine.bpm].forEach(function (o) {
       for (var u in o) bpm[u] = u in mine.bpm && (!(u in theirs.bpm) || mine.bpm[u] !== base.bpm[u]) ? mine.bpm[u] : theirs.bpm[u];
     });
-    return { pl: pl, bpm: bpm };
+    return { pl: pl, bpm: bpm, my: joinMy(base.my || {}, mine.my || {}, theirs.my || {}) };
   }
 
   // ---------- מול השרת ----------
@@ -113,7 +166,7 @@
     }
     return fetch('/api/' + path, o);
   }
-  var EMPTY = { v: 0, pl: [], bpm: {} };
+  var EMPTY = { v: 0, pl: [], bpm: {}, my: {} };
   var running = null, again = false, timer = 0, lastTry = 0, touched = Date.now(), state = '';
   function signedIn() { return /(^|; )chords_on=1/.test(document.cookie); }
   function account() { return read('syncBase', null); } // המצב בסנכרון האחרון, והחשבון שאליו הוא שייך
@@ -146,6 +199,7 @@
     if (r.status === 401) { localStorage.removeItem('syncBase'); forgetShared(); return false; } // נותק ממכשיר אחר. הפלייליסטים נשארים כאן.
     if (r.status !== 200 && r.status !== 409) throw new Error(r.status);
     return r.json().then(function (cloud) {
+      if (base && base.uid !== cloud.uid) localStorage.removeItem('mySet'); // חשבון אחר: ההגדרות האישיות של הקודם לא עוברות אליו
       return push(base && base.uid === cloud.uid ? base : EMPTY, cloud, tries);
     });
   }
@@ -153,16 +207,16 @@
     var now = local(), next = merge(base, now, cloud.data);
     apply(now, next);
     var save = function (v) {
-      write('syncBase', { v: v, uid: cloud.uid, email: cloud.email, name: cloud.name, pl: next.pl, bpm: next.bpm });
+      write('syncBase', { v: v, uid: cloud.uid, email: cloud.email, name: cloud.name, pl: next.pl, bpm: next.bpm, my: next.my });
       return true;
     };
-    if (samePl(next.pl, cloud.data.pl) && sameBpm(next.bpm, cloud.data.bpm)) return save(cloud.v);
+    if (samePl(next.pl, cloud.data.pl) && sameBpm(next.bpm, cloud.data.bpm) && sameMy(next.my, cloud.data.my || {})) return save(cloud.v);
     return call('sync', { v: cloud.v, data: next }).then(function (r) {
       if (r.status === 200) return r.json().then(function (x) { return save(x.v); });
       if (tries > 4) throw new Error('busy');
       // מכשיר אחר שמר בדיוק עכשיו: מאחדים עם מה ששמר ומנסים שוב.
       // מה שכבר הוחל כאן נכלל ב-next, ולכן נקודת ההשוואה היא מה שהשרת הציג לנו קודם.
-      return answer(r, { v: cloud.v, uid: cloud.uid, pl: cloud.data.pl, bpm: cloud.data.bpm }, tries + 1);
+      return answer(r, { v: cloud.v, uid: cloud.uid, pl: cloud.data.pl, bpm: cloud.data.bpm, my: cloud.data.my }, tries + 1);
     });
   }
 
@@ -171,7 +225,7 @@
   Storage.prototype.setItem = function (key, value) {
     var mine = !writing && this === localStorage, before = mine && key === 'playlists' && read('playlists', []);
     var out = realSet.apply(this, arguments);
-    if (mine && (key === 'playlists' || String(key).indexOf('bpm:') === 0)) later();
+    if (mine && (key === 'playlists' || key === 'mySet' || String(key).indexOf('bpm:') === 0)) later();
     if (before && window.__chordsShared) window.__chordsShared.changed(before);
     return out;
   };
@@ -390,6 +444,7 @@
           if (!r.ok) throw new Error(r.status);
           localStorage.removeItem('syncBase');
           localStorage.removeItem('shared');
+          localStorage.removeItem('mySet');
           setPlaylists([]);
           done('התנתקת. להתראות!', 'הפלייליסטים שמורים בחשבון שלך, ויחזרו לכאן כשתתחבר שוב.');
         }).catch(function () { failed(askOut); });
