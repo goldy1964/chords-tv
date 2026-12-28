@@ -280,8 +280,8 @@
           if (mineNow !== pairing) return;
           if (a.state === 'gone') return expired();
           if (a.state !== 'ok') return setTimeout(ask, 3000);
-          sync();
           mine();
+          syncAndClose();
         });
       })();
     }).catch(function () {
@@ -295,9 +295,18 @@
     var a = account();
     var line = make('p', 'sy-state');
     fill(make('h2', '', 'הסנכרון פועל'), make('p', 'sy-dim', a ? a.email : ''), line,
-      button('סנכרן עכשיו', function () { state = ''; paint(); sync(); }, 'sy-main'),
+      button('סנכרן עכשיו', syncAndClose, 'sy-main'),
       button('ניתוק המכשיר הזה', askOut), button('מחיקת המידע שלי מהחשבון', askDelete));
     paint();
+  }
+  // אחרי סנכרון מוצלח מציגים רגע את התוצאה וסוגרים לבד. אם נכשל, או שהמשתמש עבר בינתיים למסך אחר - לא סוגרים.
+  function syncAndClose() {
+    var here = pairing, line = body.querySelector('.sy-state');
+    state = '';
+    paint();
+    sync().then(function (ok) {
+      if (ok) setTimeout(function () { if (here === pairing && !page.hidden && line.isConnected) close(); }, 2500);
+    });
   }
   function askOut() {
     fill(make('h2', '', 'לנתק את המכשיר הזה?'),
