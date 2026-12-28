@@ -24,6 +24,8 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   // מסך ההגדרות (הקובץ settings.js, נשען על backing-track.js ועל sync.js)
   '<script src="/settings.js" defer></script>' +
   // ייבוא רשימת שירים במסך הפלייליסטים (הקובץ import-list.js, גם הוא נשען על backing-track.js)
+  // קריאת פלייליסט מ-Spotify, בשביל הייבוא (הקובץ spotify.js, חייב להיות לפני import-list.js)
+  '<script src="/spotify.js" defer></script>' +
   '<script src="/import-list.js" defer></script>' +
   // הערות בפלייליסטים, והסולם וההגדרות שכל שיר זוכר (שניהם נשענים על backing-track.js ועל shared.js)
   '<script src="/notes.js" defer></script><script src="/song-settings.js" defer></script>';

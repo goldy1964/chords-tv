@@ -4,6 +4,7 @@
 //   css:<משתמש>      - רשימת החיבורים של המשתמש, כדי שאפשר יהיה לנתק את כולם.
 //   cd:<משתמש>       - הפלייליסטים וקצב השירים (v = מספר גרסה, d = התוכן), והשם מחשבון Google (n).
 //   cg, cg:, cgo:, cj: - פלייליסטים שמשתמשים בחרו לשתף (פירוט ב-api/shared.js).
+//   cw:<מזהה>       - אישור Spotify מוצפן, בדרך מהטלפון לטלוויזיה (api/spotify.js). נמחק אחרי 10 דקות.
 //   cp:/cpa:<קוד>    - קוד חיבור של טלוויזיה, ואישור שלו. נמחקים אחרי 10 דקות.
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { redisStrict as redis } from './store.js';
