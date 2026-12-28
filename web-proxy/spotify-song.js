@@ -52,7 +52,7 @@
       if (mine !== run) return;
       var id = /^https:\/\/open\.spotify\.com\/embed\/track\/([A-Za-z0-9]{22})(\?|$)/.exec(d.iframe_url || '');
       if (!id || !d.title) return say(form, 'זה לא קישור לשיר. ב-Spotify פתח את השיר, ובחר "שיתוף" ואז "העתקת קישור".');
-      say(form, 'זה השיר מהקישור. בתוצאות למטה בחר את הגרסה של אותו אמן.');
+      say(form, 'זה השיר מהקישור. למטה, ליד הגרסה של אותו אמן, לחץ + כדי להוסיף לפלייליסט, או על השם כדי לפתוח אקורדים.');
       var player = document.createElement('iframe');
       player.src = 'https://open.spotify.com/embed/track/' + id[1];
       player.title = 'Spotify: ' + d.title;
