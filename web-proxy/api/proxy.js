@@ -29,7 +29,9 @@ export default async function handler(req, res) {
     if (status === 404 && /ultimate-guitar\.com$/i.test(u.hostname) && u.pathname === '/search.php') status = 200;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('x-final-url', r.url);
-    res.setHeader('Cache-Control', 'public, s-maxage=600');
+    // תוצאות חיפוש כמעט לא משתנות: נשמרות ליום, כך שחיפוש חוזר (של כל נגן) חוזר מיד. דף ריק הוא תקלה באתר, ולא נשמר.
+    const search = /^\/(resultsSimple|search\.php)$/.test(u.pathname);
+    res.setHeader('Cache-Control', !body ? 'no-store' : 'public, s-maxage=' + (search && r.ok ? 86400 : 600));
     return res.status(status).send(body);
   } catch (e) {
     return res.status(502).send('fetch failed: ' + e.message);
