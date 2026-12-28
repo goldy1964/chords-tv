@@ -56,6 +56,7 @@
 
   var page, listView, playView, input, stylesBox, msg, list, frame, playBtn, loopBtn;
   var playing = false, loop = false, lastCard = null, request = 0;
+  var afterStop = null; // מוגדר כשהנגן נפתח מחלונית הקריוקי: לאן חוזרים כשסוגרים אותו
 
   function build() {
     page = make('div', 'bt');
@@ -135,19 +136,19 @@
       if (mine !== request) return;
       msg.hidden = data.items.length > 0;
       msg.textContent = 'לא נמצאו תוצאות. נסה מילים אחרות.';
-      data.items.forEach(function (v) { list.appendChild(card(v)); });
+      data.items.forEach(function (v) { list.appendChild(card(v, play)); });
     }).catch(function () {
       if (mine === request) msg.textContent = 'החיפוש ביוטיוב לא הצליח. נסה שוב בעוד רגע.';
     });
   }
 
-  function card(v) {
+  function card(v, onPick) {
     var b = make('button', 'bt-card'), pic = make('span', 'bt-pic'), name = make('span', 'bt-name', v.title);
     pic.style.backgroundImage = 'url("https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/mqdefault.jpg")';
     pic.appendChild(make('span', 'bt-len', v.length));
     name.dir = 'auto';
     b.append(pic, name, make('span', 'bt-ch', v.channel));
-    b.addEventListener('click', function () { lastCard = b; play(v); });
+    b.addEventListener('click', function () { lastCard = b; onPick(v); });
     return b;
   }
 
@@ -177,12 +178,24 @@
     frame = null;
     playView.hidden = true;
     listView.hidden = false;
+    if (afterStop) {
+      page.hidden = true;
+      afterStop();
+      afterStop = null;
+    }
     focusLastCard();
     // קוד השלט עלול להזיז את הסימון לראש הדף מיד אחרי שהמסך מתחלף, לכן מחזירים אותו שוב
-    setTimeout(function () { if (!page.hidden && !listView.hidden) focusLastCard(); }, 250);
+    setTimeout(function () { if (playView.hidden) focusLastCard(); }, 250);
+  }
+  // פותח רק את הנגן, בלי מסך הסגנונות (בשביל karaoke.js)
+  function playOnly(v, onStop) {
+    if (!page) build();
+    afterStop = onStop;
+    page.hidden = false;
+    play(v);
   }
   function focusLastCard() {
-    if (!lastCard || !document.contains(lastCard)) return;
+    if (!lastCard || !lastCard.offsetParent) return;
     lastCard.focus({ preventScroll: true });
     lastCard.scrollIntoView({ block: 'center' });
   }
@@ -220,6 +233,9 @@
     });
     items[items.length - 1].after(b);
   }
+  // החלקים שמשותפים עם חלונית הקריוקי (karaoke.js)
+  window.ytParts = { make: make, head: head, card: card, playOnly: playOnly, setBehind: setBehind };
+
   document.head.appendChild(make('style', '', CSS + MENU_CSS));
   new MutationObserver(addMenuItem).observe(document.documentElement, { childList: true, subtree: true });
   addMenuItem();
