@@ -17,18 +17,34 @@
     writing = true;
     try { localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)); } finally { writing = false; }
   }
+  // פלייליסטים של נגנים אחרים שהמשתמש הוסיף אליו (shared.js). הם שמורים ליד שלו במכשיר, אבל לא שייכים לחשבון שלו.
+  function foreign() {
+    var all = read('shared', {}).lists || {}, out = {};
+    for (var id in all) if (!all[id].mine) out[id] = true;
+    return out;
+  }
+  // המכשיר נותק או עבר לחשבון אחר: מה ששייך לאחרים יורד ממנו, ומה ששייך למשתמש נשאר
+  function forgetShared() {
+    var notMine = foreign(), list = read('playlists', []), keep = list.filter(function (p) { return !notMine[p.id]; });
+    localStorage.removeItem('shared');
+    if (keep.length !== list.length) setPlaylists(keep);
+  }
+  function setPlaylists(list) {
+    write('playlists', list);
+    if (window.__setPlaylists) window.__setPlaylists(list);
+  }
   function local() {
-    var list = read('playlists', []), bpm = {};
+    var list = read('playlists', []), bpm = {}, notMine = foreign();
     for (var i = 0; i < localStorage.length; i++) {
       var k = localStorage.key(i), n = Number(localStorage.getItem(k));
       if (k.indexOf('bpm:') === 0 && k.length > 4 && n >= 30 && n <= 240) bpm[k.slice(4)] = Math.round(n);
     }
-    return { pl: Array.isArray(list) ? list.filter(function (p) { return p && p.id && Array.isArray(p.songs); }) : [], bpm: bpm };
+    return { pl: Array.isArray(list) ? list.filter(function (p) { return p && p.id && Array.isArray(p.songs) && !notMine[p.id]; }) : [], bpm: bpm };
   }
   function apply(now, next) {
     if (!samePl(now.pl, next.pl)) {
-      write('playlists', next.pl);
-      if (window.__setPlaylists) window.__setPlaylists(next.pl);
+      var notMine = foreign();
+      setPlaylists(next.pl.concat(read('playlists', []).filter(function (p) { return notMine[p.id]; })));
     }
     for (var url in next.bpm) if (next.bpm[url] !== now.bpm[url]) write('bpm:' + url, String(next.bpm[url]));
   }
@@ -107,7 +123,11 @@
     if (running) { again = true; return running; }
     lastTry = Date.now();
     clearTimeout(timer);
-    running = step(0).then(function (ok) { show(ok ? 'ok' : 'out'); return ok; }, function () { show('error'); return false; })
+    running = step(0).then(function (ok) {
+      show(ok ? 'ok' : 'out');
+      if (ok && window.__chordsShared) window.__chordsShared.sync(); // אחרי החשבון שלי - גם הפלייליסטים המשותפים
+      return ok;
+    }, function () { show('error'); return false; })
       .then(function (ok) {
         running = null;
         if (again) { again = false; if (ok) return sync(); }
@@ -123,7 +143,7 @@
     });
   }
   function answer(r, base, tries) {
-    if (r.status === 401) { localStorage.removeItem('syncBase'); return false; } // נותק ממכשיר אחר. הפלייליסטים נשארים כאן.
+    if (r.status === 401) { localStorage.removeItem('syncBase'); forgetShared(); return false; } // נותק ממכשיר אחר. הפלייליסטים נשארים כאן.
     if (r.status !== 200 && r.status !== 409) throw new Error(r.status);
     return r.json().then(function (cloud) {
       return push(base && base.uid === cloud.uid ? base : EMPTY, cloud, tries);
@@ -149,16 +169,19 @@
   // כל שמירה של האתר במכשיר עוברת כאן, וכך יודעים מיד שיש מה לשלוח
   var realSet = Storage.prototype.setItem;
   Storage.prototype.setItem = function (key, value) {
+    var mine = !writing && this === localStorage, before = mine && key === 'playlists' && read('playlists', []);
     var out = realSet.apply(this, arguments);
-    if (!writing && this === localStorage && (key === 'playlists' || String(key).indexOf('bpm:') === 0)) {
-      clearTimeout(timer);
-      timer = setTimeout(sync, 1500);
-    }
+    if (mine && (key === 'playlists' || String(key).indexOf('bpm:') === 0)) later();
+    if (before && window.__chordsShared) window.__chordsShared.changed(before);
     return out;
   };
+  function later() {
+    clearTimeout(timer);
+    timer = setTimeout(sync, 1500);
+  }
   // שינוי בלשונית אחרת באותו דפדפן
   window.addEventListener('storage', function (e) {
-    if (e.key === 'playlists' && window.__setPlaylists) window.__setPlaylists(local().pl);
+    if (e.key === 'playlists' && window.__setPlaylists) window.__setPlaylists(read('playlists', []));
   });
   ['keydown', 'pointerdown', 'touchstart'].forEach(function (n) {
     window.addEventListener(n, function () { touched = Date.now(); }, true);
@@ -257,7 +280,7 @@
     mail.append(make('h3', '', tv ? '⌨️ בלי מצלמה?' : '✉️ מייל וסיסמה'), make('p', '', tv ? 'במחשב או בטלפון, פתח את הכתובת:' : 'בדף הכניסה המאובטח של Google.'), act);
     scan.append(make('h3', '', '📷 סריקת ברקוד'), make('p', '', app && !tv ? 'סרוק במצלמה של טלפון אחר, ואשר שם.' : 'סרוק במצלמת הטלפון, והתחבר שם.'), qr);
     if (tv) ways.append(scan, mail); else ways.append(mail, scan); // בטלוויזיה אין איפה להקליד סיסמה, לכן הברקוד ראשון
-    var more = make('small', '', 'הסיסמה מוקלדת רק אצל Google, ולא נשמרת כאן. נשמרים השם, כתובת המייל, הפלייליסטים וקצב השירים. ');
+    var more = make('small', '', 'הסיסמה מוקלדת רק אצל Google, ולא נשמרת כאן. נשמרים השם, כתובת המייל, הפלייליסטים וקצב השירים. פלייליסט משותף עם אחרים רק אם תבחר בכך. ');
     if (!tv) {
       var link = make('a', '', 'מידע על פרטיות');
       link.href = '/privacy';
@@ -362,20 +385,21 @@
         }).then(function (r) {
           if (!r.ok) throw new Error(r.status);
           localStorage.removeItem('syncBase');
-          write('playlists', []);
-          if (window.__setPlaylists) window.__setPlaylists([]);
+          localStorage.removeItem('shared');
+          setPlaylists([]);
           done('התנתקת. להתראות!', 'הפלייליסטים שמורים בחשבון שלך, ויחזרו לכאן כשתתחבר שוב.');
         }).catch(function () { failed(askOut); });
       }));
   }
   function askDelete() {
     fill(make('h2', '', 'למחוק את המידע מהחשבון?'),
-      make('p', '', 'העותק שנשמר אצלנו יימחק לתמיד, וכל המכשירים ינותקו. הפלייליסטים שכבר נמצאים בכל מכשיר יישארו בו.'),
+      make('p', '', 'העותק שנשמר אצלנו יימחק לתמיד, וכל המכשירים ינותקו. הפלייליסטים שלך שכבר נמצאים בכל מכשיר יישארו בו. מה ששיתפת יפסיק להיות משותף.'),
       button('חזרה', mine, 'sy-main'), button('כן, מחק', function () {
         fill(make('p', '', 'מוחק…'));
         call('auth/delete', {}).then(function (r) {
           if (!r.ok) throw new Error(r.status);
           localStorage.removeItem('syncBase');
+          forgetShared();
           done('המידע נמחק', 'הסנכרון כובה בכל המכשירים.');
         }).catch(function () { failed(askDelete); });
       }));
@@ -459,5 +483,8 @@
   sync().then(function (ok) {
     if (ok && justJoined && (!page || page.hidden)) { showPage(); welcome(); }
   });
-  window.__chordsSync = { sync: sync, merge: merge };
+  window.__chordsSync = {
+    sync: sync, merge: merge, open: open, later: later, call: call, read: read, write: write, signedIn: signedIn,
+    joinOne: joinOne, sameList: sameList, forgetShared: forgetShared,
+  };
 })();

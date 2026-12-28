@@ -11,6 +11,7 @@ import {
   SITE, PAIR_SECONDS, sha, secret, newCode, cleanCode, cookies, cookie, noSession,
   createSession, currentUser, fromOurSite, tooMany, ip, redis,
 } from '../../lib/accounts.js';
+import { forgetShared } from '../shared.js';
 
 const CALLBACK = SITE + '/api/auth/callback';
 const ID = process.env.GOOGLE_CLIENT_ID || '', KEY = process.env.GOOGLE_CLIENT_SECRET || '';
@@ -118,6 +119,7 @@ async function logout(req, res, user) {
 }
 
 async function remove(req, res, user) {
+  await forgetShared(user.sub);
   const [all] = await redis([['SMEMBERS', 'css:' + user.sub]]);
   await redis([['DEL', 'cd:' + user.sub, 'css:' + user.sub, 'cs:' + user.session, ...all.map((h) => 'cs:' + h)]]);
   res.setHeader('Set-Cookie', noSession);
