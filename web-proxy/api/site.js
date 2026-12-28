@@ -3,6 +3,7 @@
 import { TV_HEAD, patchTvLayout } from '../lib/tv-layout.js';
 import { CLEAR_SEARCH_HEAD, patchClearSearch } from '../lib/clear-search.js';
 import { WHATS_NEW } from '../lib/whats-new.js';
+import { MENU_LEFT } from '../lib/menu-left.js';
 import { patchSyncHook } from '../lib/sync-hook.js';
 
 const ORIGIN = 'https://chords-app-db8b6.web.app';
@@ -36,7 +37,7 @@ export default async function handler(req, res) {
       let body = await r.text();
       body = body.split(OLD_PROXY).join(NEW_PROXY);
       if (/html/.test(type)) {
-        body = body.replace('</head>', () => TV_HEAD + CLEAR_SEARCH_HEAD + LIVE_SEARCH + WHATS_NEW + '</head>');
+        body = body.replace('</head>', () => TV_HEAD + CLEAR_SEARCH_HEAD + LIVE_SEARCH + MENU_LEFT + WHATS_NEW + '</head>');
         // כתובת חדשה לקובץ הקוד של האתר, כדי שמכשירים ששמרו את הגרסה הישנה (האיטית) יטענו את המתוקנת
         body = body.replace(/(src="\/assets\/[^"]+\.js)"/, '$1?fit=8"');
       }
