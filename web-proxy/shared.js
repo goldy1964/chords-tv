@@ -197,19 +197,32 @@
   function choose(id, fresh) {
     var p = find(id), known = state().lists[id], mode = known ? known.mode : 'none';
     if (!p || (known && !known.mine)) return;
-    var body = show('מי יראה את "' + p.name + '"?', hide), msg = make('p', '', fresh ? 'אתה מחליט. אפשר לשנות בכל רגע.' : 'הבחירה משתנה מיד אצל כולם.');
+    var body = show('מי יראה את "' + p.name + '"?', hide), msg = make('p', '', fresh ? 'אתה מחליט. אפשר לשנות בכל רגע.' : 'עכשיו: ' + MODES[mode][0] + ' ' + MODES[mode][1] + '. כדי לשנות, בחר באחת האפשרויות שמתחתיו.');
     msg.setAttribute('role', 'status');
     body.append(msg);
-    ['all', 'view', 'none'].forEach(function (m) {
+    // המצב הנוכחי ראשון, והסימון של השלט מתחיל עליו: לחיצה בטעות לא תשתף כלום, והאפשרויות האחרות נמצאות מתחתיו
+    [mode].concat(['all', 'view', 'none'].filter(function (m) { return m !== mode; })).forEach(function (m) {
       var text = MODES[m][2] + (m === 'none' && known ? ' הוא יירד מכל מי שהוסיף אותו.' : '');
       var b = row(MODES[m][0], MODES[m][1], text, m === mode && !fresh ? 'עכשיו' : '');
+      b.classList.add('sh-choice');
       if (m === mode) b.classList.add('on');
-      b.addEventListener('click', function () { if (m === mode) hide(); else setMode(id, m, msg); });
+      b.addEventListener('click', function () { 
+        if (m !== mode) setMode(id, m, msg);
+        else if (fresh) hide();
+        else msg.textContent = 'זה המצב עכשיו. כדי לשנות, רד לאפשרות אחרת ולחץ עליה. כדי לצאת בלי לשנות, לחץ "חזור" או ✕.';
+      });
       body.append(b);
     });
-    // הסימון מתחיל על המצב הנוכחי, כדי שלחיצה בטעות בשלט לא תשתף כלום
     focus(body.querySelector('.on'));
   }
+  // בשלט, שמאלה וימינה עוברים בין האפשרויות כמו למטה ולמעלה: אין מה לבחור בצדדים, ובלי זה החץ נראה תקוע
+  window.addEventListener('keydown', function (e) {
+    var now = document.activeElement, step = { ArrowLeft: 'nextElementSibling', ArrowRight: 'previousElementSibling' }[e.key];
+    if (!step || !now || !now.matches('.sh-choice')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (now[step] && now[step].matches('.sh-choice')) now[step].focus();
+  }, true);
   function setMode(id, mode, msg) {
     var p = find(id), here = screen;
     if (!p) return hide();
