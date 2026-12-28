@@ -29,18 +29,26 @@ export function parseResults(html) {
 export default async function handler(req, res) {
   const q = String(req.query.q || '').trim().slice(0, 120);
   if (!q) return res.status(400).json({ error: 'missing q' });
-  try {
-    const r = await fetch('https://www.youtube.com/results?hl=en&search_query=' + encodeURIComponent(q), {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
-        'Accept-Language': 'en',
-      },
-    });
-    const items = r.ok ? parseResults(await r.text()) : null;
-    if (!items) return res.status(502).json({ error: 'youtube answered ' + r.status });
-    res.setHeader('Cache-Control', 'public, s-maxage=21600');
-    return res.status(200).json({ items });
-  } catch (e) {
-    return res.status(502).json({ error: e.message });
+  // יוטיוב לא עונה מדי פעם, ובניסיון נוסף עונה. לכן מנסים עד 3 פעמים, 3 שניות לכל היותר בכל פעם.
+  let error;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch('https://www.youtube.com/results?hl=en&search_query=' + encodeURIComponent(q), {
+        signal: AbortSignal.timeout(3000),
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+          'Accept-Language': 'en',
+        },
+      });
+      const items = r.ok ? parseResults(await r.text()) : null;
+      if (items) {
+        res.setHeader('Cache-Control', 'public, s-maxage=21600');
+        return res.status(200).json({ items });
+      }
+      error = 'youtube answered ' + r.status;
+    } catch (e) {
+      error = e.message;
+    }
   }
+  return res.status(502).json({ error });
 }

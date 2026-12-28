@@ -23,9 +23,13 @@ const SUBMIT = '(0,O.jsx)(`button`,{type:`submit`,disabled:!!u,"aria-label":`ח�
 const cross = (size) =>
   '(0,O.jsx)(`svg`,{viewBox:`0 0 24 24`,width:`' + size + '`,height:`' + size + '`,"aria-hidden":!0,children:' +
   '(0,O.jsx)(`path`,{d:`M5 5l14 14M19 5L5 19`,stroke:`currentColor`,strokeWidth:`3`,strokeLinecap:`round`})})';
+const CLEAR = 'g.current++,t(``),r(null),a(``),p(null),h(null),d(e=>e===`מחפש…`?null:e)';
+// הלוגו "אקורדים" (וגם "חזור" בשלט, שלוחץ עליו): ממסך התוצאות חוזרים למסך הבית. משיר או מהפלייליסטים - כמו קודם.
+const LOGO = 'className:`brand`,onClick:Ne,';
+const LOGO_HOME = 'className:`brand`,onClick:()=>{document.querySelector(`.song-page,.pl-view`)?Ne():(' + CLEAR + ',Ne())},';
 const BUTTON =
   '(e||n)&&(0,O.jsxs)(`button`,{type:`button`,className:`clear-search`,"aria-label":`נקה חיפוש`,' +
-  'onClick:()=>{g.current++,t(``),r(null),a(``),p(null),h(null),d(e=>e===`מחפש…`?null:e),E.current?.focus({preventScroll:!0})},children:[' +
+  'onClick:()=>{' + CLEAR + ',E.current?.focus({preventScroll:!0})},children:[' +
   cross(16) + ',' +
   '(0,O.jsx)(`span`,{children:`נקה חיפוש`})]}),';
 
@@ -52,6 +56,7 @@ const once = (s, part) => s.split(part).length === 2;
 // אם האתר המקורי השתנה והקטעים לא נמצאו - מחזיר את הקוד כמו שהוא.
 export function patchClearSearch(js) {
   if (once(js, STATE) && once(js, SUBMIT)) js = js.replace(SUBMIT, () => BUTTON + SUBMIT);
+  if (once(js, STATE) && once(js, LOGO)) js = js.replace(LOGO, () => LOGO_HOME);
   if (ROWS.every(([from]) => once(js, from))) for (const [from, to] of ROWS) js = js.replace(from, () => to);
   return js;
 }
