@@ -166,10 +166,21 @@
     screen++;
     page.hidden = true;
     window.ytParts.setBehind(false);
-    var back = document.querySelector('.sh-bar[type=button],.sh-all,.menu-btn');
-    if (back) back.focus({ preventScroll: true });
+    focus(document.querySelector('.pl-view .sh-bar,.pl-view .sh-all') || document.querySelector('.menu-btn'));
   }
-  function focus(el) { if (el) el.focus({ preventScroll: true }); }
+  // קוד השלט (tv.js) עלול להזיז את הסימון לראש המסך רגע אחרי שהמסך מתחלף. לכן מחזירים אותו, עד הלחיצה הבאה.
+  var presses = 0, holding = 0;
+  ['keydown', 'pointerdown'].forEach(function (n) { window.addEventListener(n, function () { presses++; }, true); });
+  function focus(el) {
+    if (!el) return;
+    var before = presses, end = Date.now() + 900;
+    clearInterval(holding);
+    el.focus({ preventScroll: true });
+    holding = setInterval(function () {
+      if (presses !== before || Date.now() > end || !el.isConnected) return clearInterval(holding);
+      if (document.activeElement !== el) el.focus({ preventScroll: true });
+    }, 60);
+  }
   function songsCount(n) { return n === 1 ? 'שיר אחד' : n + ' שירים'; }
   function row(icon, title, small, tag) {
     var b = make('button', 'sh-row'), t = make('span', 'sh-t'), name = make('b', '', title);
@@ -334,7 +345,7 @@
     if (!id || !sub) return;
     var s = known[id], own = !s || s.mine, m = MODES[s ? s.mode : 'none'];
     view.classList.toggle('sh-lock', !own && s.mode === 'view');
-    var line = !on ? bar('🙈', 'שמור רק במכשיר הזה', 'כדי לשתף עם נגנים אחרים, צריך להתחבר', 'התחבר', S.open)
+    var line = !on ? bar('🙈', 'שמור רק במכשיר הזה', 'כדי לשתף עם נגנים אחרים, צריך להתחבר', 'התחבר', function () { S.open(); })
       : own ? bar(m[0], m[1], m[2], 'שינוי', function () { choose(id); })
         : bar(m[0], 'של ' + (s.by || 'אחד הנגנים'), s.mode === 'all' ? 'אפשר לערוך. כל שינוי שלך מופיע אצל כולם.' : 'לא ניתן לעריכה. רק מי שיצר אותו יכול לשנות.');
     line.dataset.now += id; // הכפתור שייך לפלייליסט מסוים, גם אם הטקסט זהה
