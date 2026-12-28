@@ -14,7 +14,6 @@
   function names(list, max) {
     return list.slice(0, max).join(', ') + (list.length > max ? ' ועוד ' + (list.length - max) : '');
   }
-  function players(n) { return n === 0 ? 'עוד לא הצטרף אף אחד' : n === 1 ? 'משתתף אחד' : n + ' משתתפים'; }
 
   // ---------- מה שידוע במכשיר ----------
   function state() {
@@ -62,6 +61,7 @@
     var there = {};
     server.forEach(function (s) {
       there[s.id] = true;
+      if (old.lists[s.id] && s.v < old.lists[s.id].v) s = old.lists[s.id]; // תשובה ישנה מהמאגר: לא חוזרים אחורה
       var was = old.lists[s.id], i = next.findIndex(function (p) { return p.id === s.id; }), here = next[i];
       if (!here && was) { // הוסר במכשיר הזה. נשאר רשום עד שהשרת מאשר.
         now.lists[s.id] = was;
@@ -267,7 +267,7 @@
       var first;
       x.lists.forEach(function (p) {
         var b = row(MODES[p.mode][0], p.name, songsCount(p.count) + ' · ' + (p.mine ? 'שלך' : 'של ' + (p.by || 'אחד הנגנים')) +
-          ' · ' + players(p.players) + (p.mode === 'view' ? ' · לא ניתן לעריכה' : ''), p.joined ? '✓ הצטרפת' : '');
+          (p.mode === 'view' ? ' · לא ניתן לעריכה' : ''), p.joined ? '✓ הצטרפת' : '');
         b.addEventListener('click', function () { preview(p); });
         body.append(b);
         if (!first || p.id === focusId) first = b;
@@ -291,8 +291,7 @@
       if (here !== screen) return;
       var have = !!find(p.id);
       msg.textContent = full.mine ? 'הפלייליסט שלך. ' + MODES[full.mode][2]
-        : 'של ' + (full.by || 'אחד הנגנים') + ' · ' + players(full.count) + '. ' +
-          (full.mode === 'all' ? 'מי שמצטרף יכול לערוך.' : 'אפשר לנגן ממנו, ורק מי שיצר אותו יכול לשנות.') +
+        : 'של ' + (full.by || 'אחד הנגנים') + ' · ' + (full.mode === 'all' ? 'מי שמצטרף יכול לערוך.' : 'אפשר לנגן ממנו, ורק מי שיצר אותו יכול לשנות.') +
           (have ? '' : ' אם תצטרף, השם שלך יופיע לבעלים ולמשתתפים.');
       var go = make('button', 'sh-main', have ? '▶ פתח את הפלייליסט' : '➕ הצטרף לפלייליסט'), ol = make('ol');
       go.addEventListener('click', function () {

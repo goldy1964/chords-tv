@@ -19,9 +19,10 @@ const FIELDS = "'v','d','t','c','o','n','m'";
 
 const READ = `local r={} for i,k in ipairs(KEYS) do r[i]=redis.call('HMGET',k,${FIELDS}) end return r`;
 const MEMBERS = `local r={} for i,k in ipairs(KEYS) do r[i]=redis.call('HGETALL',k) end return r`;
+// הגרסה מתחילה מהשעה הנוכחית ורק עולה, גם אם שיתפו מחדש. כך מכשיר יודע להתעלם מתשובה ישנה.
 // KEYS: הפלייליסט, הרשימה הכללית, מה ששיתפתי. ARGV: מזהה, אני, שם קצר, הרשאה, תוכן, שם, מספר שירים, זמן
 const SHARE = "local o=redis.call('HGET',KEYS[1],'o') if o and o~=ARGV[2] then return -2 end " +
-  "if not o then redis.call('HSET',KEYS[1],'v','1','o',ARGV[2],'d',ARGV[5],'t',ARGV[6],'c',ARGV[7]) redis.call('ZADD',KEYS[2],ARGV[8],ARGV[1]) end " +
+  "if not o then redis.call('HSET',KEYS[1],'v',ARGV[8],'o',ARGV[2],'d',ARGV[5],'t',ARGV[6],'c',ARGV[7]) redis.call('ZADD',KEYS[2],ARGV[8],ARGV[1]) end " +
   "redis.call('HSET',KEYS[1],'n',ARGV[3],'m',ARGV[4]) redis.call('SADD',KEYS[3],ARGV[1]) return 1";
 // ARGV: מזהה, אני, גרסה, תוכן, שם, מספר שירים, זמן. ההרשאה נבדקת כאן, יחד עם השמירה, כדי שלא תשתנה באמצע.
 const SAVE = "local r=redis.call('HMGET',KEYS[1],'v','o','m') if not r[2] then return -1 end " +
@@ -53,9 +54,9 @@ async function read(ids) {
     ['EVAL', MEMBERS, ids.length, ...ids.map((id) => 'cgm:' + id)]]);
   return rows.map(([v, d, t, c, o, n, m], i) => (o ? { id: ids[i], v: Number(v), d, name: t, count: Number(c), owner: o, by: n || '', mode: m, members: pairs(members[i]) } : null)).filter(Boolean);
 }
-// with = השמות של שאר המשתתפים, רק למי ששייך לפלייליסט. אחרים מקבלים רק מספר.
+// with = השמות של שאר המשתתפים, רק למי ששייך לפלייליסט
 const full = (p, sub) => ({
-  id: p.id, v: p.v, name: p.name, songs: JSON.parse(p.d), mode: p.mode, mine: p.owner === sub, by: p.by, count: p.members.length,
+  id: p.id, v: p.v, name: p.name, songs: JSON.parse(p.d), mode: p.mode, mine: p.owner === sub, by: p.by,
   ...(p.owner === sub || isIn(p, sub) ? { with: p.members.filter((m) => m.sub !== sub).map((m) => m.name).sort() } : {}),
 });
 
@@ -68,7 +69,7 @@ async function get(req, res, sub) {
     ...(req.query.sync ? [] : [['ZREVRANGE', 'cg', 0, SHOW - 1]])]);
   if (!req.query.sync) {
     const lists = (await read(all)).filter((p) => p.count > 0).map((p) => (
-      { id: p.id, name: p.name, count: p.count, by: p.by, mode: p.mode, mine: p.owner === sub, joined: isIn(p, sub), players: p.members.length }));
+      { id: p.id, name: p.name, count: p.count, by: p.by, mode: p.mode, mine: p.owner === sub, joined: isIn(p, sub) }));
     return res.json({ lists });
   }
   const mine = (await read([...new Set([...own, ...joined])].sort())).filter((p) => p.owner === sub || isIn(p, sub));
