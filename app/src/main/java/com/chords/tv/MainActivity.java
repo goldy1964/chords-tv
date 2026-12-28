@@ -2,11 +2,15 @@ package com.chords.tv;
 
 import android.app.Activity;
 import android.app.UiModeManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.webkit.WebChromeClient;
 import android.view.KeyEvent;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
@@ -30,7 +34,8 @@ import java.io.InputStream;
  */
 public class MainActivity extends Activity {
 
-    private static final String SITE = "https://chords-app-db8b6.web.app/";
+    // כתובת האתר: העותק ב-Vercel, שבו החיפוש עובר דרך שרת מתווך חדש שלא חסום
+    private static final String SITE = "https://chords-proxy.vercel.app/";
 
     private WebView web;
     private String tvScript = "";
@@ -38,6 +43,8 @@ public class MainActivity extends Activity {
     private boolean showingError = false;
     // האם המשתמש נמצא עכשיו ב"מצב הקלדה" בתיבת החיפוש (מתעדכן מתוך tv.js)
     private volatile boolean editing = false;
+    // האם הסימון נמצא עכשיו על תיבת טקסט (תיבת החיפוש) - מתעדכן מתוך tv.js
+    private volatile boolean textFocus = false;
 
     /** "חלון הדפדפן" שלנו: תופס את כפתור "חזור" עוד לפני שהמקלדת על המסך בולעת אותו. */
     private class TvWebView extends WebView {
@@ -57,6 +64,52 @@ public class MainActivity extends Activity {
 
     /** גשר קטן שדרכו tv.js מבקש לפתוח או לסגור את המקלדת. */
     private class Bridge {
+        /** דגם המכשיר וגרסת אנדרואיד - לדיווח האוטומטי (בלי מידע אישי) */
+        @JavascriptInterface
+        public String model() {
+            return android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                    + " | Android " + android.os.Build.VERSION.RELEASE + (isTv() ? " | TV" : " | phone");
+        }
+
+        @JavascriptInterface
+        public String version() {
+            return versionName();
+        }
+
+        /** פותח דף של האתר שלנו בדפדפן של הטלפון: Google לא מאפשרת התחברות מתוך אפליקציה. */
+        @JavascriptInterface
+        public void openBrowser(String url) {
+            // רק האתר שלנו, כדי ששום דף אחר לא יוכל לפתוח מכאן כתובות
+            if (url == null || !url.startsWith(SITE)) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            .addCategory(Intent.CATEGORY_BROWSABLE));
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(MainActivity.this, "לא נמצא דפדפן במכשיר", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void exit() {
+            runOnUiThread(MainActivity.this::exitApp);
+        }
+
+        @JavascriptInterface
+        public void setTextFocus(boolean on) {
+            textFocus = on;
+            // יצאנו מתיבת החיפוש (למשל לתוצאות): כבר לא במצב הקלדה
+            if (!on) editing = false;
+            // הסימון רק עבר על תיבת החיפוש (בלי OK): לא נותנים למקלדת לקפוץ ולגנוב את החצים
+            if (on && !editing) {
+                runOnUiThread(() -> {
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null && !editing) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+                });
+            }
+        }
+
         @JavascriptInterface
         public void setEditing(boolean on) {
             editing = on;
@@ -104,9 +157,9 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
-        if (isTv()) {
-            s.setTextZoom(115);                // טקסט קצת יותר גדול לצפייה מהספה
-        }
+        // גודל טקסט קבוע 100%: בטלוויזיות רבות "גודל הגופן" של המערכת מוגדל,
+        // וזה גרם לאתר לצאת מגבולות המסך. להגדלה יש באתר כפתורי A+ / A-.
+        s.setTextZoom(100);
 
         // החיפוש: בקשות לשרת המתווך נעשות ישירות מהמכשיר (ראו ProxyBypass)
         if (android.os.Build.VERSION.SDK_INT >= 24) {
@@ -118,6 +171,13 @@ public class MainActivity extends Activity {
             });
         }
 
+        // מאפשר חלונות אישור של האתר (למשל "למחוק את הפלייליסט?")
+        web.setWebChromeClient(new WebChromeClient());
+        // אנדרואיד מצייר מסגרת הדגשה גדולה סביב כל חלון הדפדפן כשאף כפתור בדף לא מסומן -
+        // זה "הריבוע הצהוב הגדול". מכבים אותה; את הסימון בדף מצייר הקוד שלנו.
+        if (android.os.Build.VERSION.SDK_INT >= 26) web.setDefaultFocusHighlightEnabled(false);
+        // בחלק מהטלוויזיות (למשל סוני) יש גם רקע/קדמה "מודגשים" למסך שמסומן - מבטלים
+        if (android.os.Build.VERSION.SDK_INT >= 23) web.setForeground(null);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -148,6 +208,18 @@ public class MainActivity extends Activity {
             }
         });
 
+        // כשהמקלדת על המסך נסגרת (בכל דרך שהיא) - יוצאים ממצב הקלדה, כדי שהחצים יחזרו לנווט
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            web.setOnApplyWindowInsetsListener((v, insets) -> {
+                boolean imeVisible = insets.isVisible(android.view.WindowInsets.Type.ime());
+                if (!imeVisible && editing) {
+                    editing = false;
+                    web.evaluateJavascript("window.__chordsTvEndEdit && window.__chordsTvEndEdit()", null);
+                }
+                return v.onApplyWindowInsets(insets);
+            });
+        }
+
         setContentView(web);
         web.requestFocus();
 
@@ -163,7 +235,9 @@ public class MainActivity extends Activity {
 
     private boolean isTv() {
         UiModeManager m = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
-        return m != null && m.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        if (m != null && m.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) return true;
+        // חלק מהטלוויזיות (וסטרימרים) לא מדווחות "מצב טלוויזיה" - בודקים גם תמיכה בממשק טלוויזיה
+        return getPackageManager().hasSystemFeature("android.software.leanback");
     }
 
     private void showOffline() {
@@ -184,18 +258,68 @@ public class MainActivity extends Activity {
         if (event.getAction() != KeyEvent.ACTION_DOWN) {
             int c = event.getKeyCode();
             if (c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_ESCAPE) return true;
+            // שחרור של מקש שהעברנו בעצמנו - לא שולחים לחלון הדפדפן
+            if (c == routedDown) { routedDown = -1; return true; }
+            if (navKeyFor(c) != null && !(textFocus && editing)) return true;
             return super.dispatchKeyEvent(event);
         }
         int code = event.getKeyCode();
 
         // כפתור "חזור" בשלט (וגם Esc במקלדת)
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
-            if (event.getRepeatCount() == 0) handleBack();
+            if (event.getRepeatCount() == 0) {
+                // שלוש לחיצות מהירות על "חזור" (תוך 2.5 שניות) = יציאה מהאפליקציה, מכל מסך
+                long now = SystemClock.uptimeMillis();
+                backTimes[backIdx++ % 3] = now;
+                long oldest = Math.min(backTimes[0], Math.min(backTimes[1], backTimes[2]));
+                if (oldest > 0 && now - oldest < 2500) { exitApp(); return true; }
+                handleBack();
+            }
+            // לחיצה ארוכה על "חזור" = יציאה מיידית מהאפליקציה, מכל מקום
+            else if (event.getRepeatCount() == 3) exitApp();
             return true;
         }
 
         if (showingError && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
             retry();
+            return true;
+        }
+
+        // ---- כל החצים וכפתור OK עוברים ישירות לקוד הניווט (tv.js) ----
+        // כך "חלון הדפדפן" לא מתחרה בנו על הסימון, ולחיצה אחת = פעולה אחת.
+        String navKey = navKeyFor(code);
+        if (navKey != null) {
+            boolean isOk = "Enter".equals(navKey);
+            // בזמן הקלדה: ימינה/שמאלה מזיזים את הסמן בטקסט, ו-OK שולח את החיפוש - כרגיל
+            // OK על תיבת החיפוש: הטלוויזיה עצמה פותחת את המקלדת שעל המסך
+            // לחיצה ארוכה על OK שולחת "חזרות" - מתעלמים מהן, כדי שלחיצה אחת = פעולה אחת
+            if (isOk && event.getRepeatCount() > 0) return true;
+            // לחיצות שנתקעו בתור בזמן שהאתר היה עסוק - זורקים, כדי שלא "יקפצו" כולן בבת אחת
+            if (SystemClock.uptimeMillis() - event.getEventTime() > 600) return true;
+            if (textFocus && isOk && !editing) {
+                // כמו בגרסה 114: הטלוויזיה עצמה פותחת את המקלדת, ואנחנו רק מסמנים "מצב הקלדה"
+                editing = true;
+                web.evaluateJavascript("window.__chordsTvMarkEditing && window.__chordsTvMarkEditing()", null);
+                return super.dispatchKeyEvent(event);
+            }
+            if (textFocus && editing && (isOk || "ArrowLeft".equals(navKey) || "ArrowRight".equals(navKey))) {
+                return super.dispatchKeyEvent(event);
+            }
+            // כל לחיצה שעוברת לניווט סוגרת את המקלדת שעל המסך, אם היא פתוחה.
+            // (בדיווח מהטלוויזיה ראינו שהמקלדת נשארה פתוחה ומכסה חצי מסך - ולכן כפתורים "לא הגיבו")
+            editing = false;
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+            routedDown = code;
+            web.evaluateJavascript("if(!window.__chordsTv){" + tvScript + "\n}"
+                    + "window.__chordsTvNav && window.__chordsTvNav('" + navKey + "', "
+                    + (SystemClock.uptimeMillis() - event.getEventTime()) + ")", null);
+            return true;
+        }
+
+        // כפתור 0 / INFO / MENU בשלט: מסך אבחון (מה נלחץ ואיפה הסימון)
+        if (code == KeyEvent.KEYCODE_0 || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_MENU) {
+            web.evaluateJavascript("window.__chordsTvDebug && window.__chordsTvDebug()", null);
             return true;
         }
 
@@ -219,25 +343,64 @@ public class MainActivity extends Activity {
     /** מה קורה בלחיצה על "חזור": סגירת תפריט -> חזרה לעמוד הקודם -> מסך הבית -> יציאה (בלחיצה כפולה). */
     private void handleBack() {
         if (showingError) {
-            finish();
+            exitApp();
             return;
         }
         web.evaluateJavascript("window.__chordsTvBack ? window.__chordsTvBack() : false", result -> {
             if ("true".equals(result)) {
                 return;
             }
-            if (web.canGoBack()) {
-                web.goBack();
-                return;
-            }
+            // במסך הבית ואין מה לסגור: לא חוזרים ב"היסטוריה" של האתר (היא יכולה להיות ארוכה מאוד),
+            // אלא מציעים יציאה - ולחיצה נוספת יוצאת.
             long now = System.currentTimeMillis();
             if (now - lastBackPress < 2000) {
-                finish();
+                exitApp();
             } else {
                 lastBackPress = now;
-                Toast.makeText(this, R.string.exit_hint, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.exit_hint) + " (גרסה " + versionName() + ")", Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    /** יציאה מלאה: סוגרים את המסך, מוחקים מרשימת האפליקציות האחרונות, ועוצרים את התהליך. */
+    private int routedDown = -1;
+    private final long[] backTimes = new long[3];
+    private int backIdx = 0;
+
+    /** איזה מקש של השלט הוא חץ / OK, ובאיזה שם הקוד באתר מכיר אותו. */
+    private static String navKeyFor(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP: return "ArrowUp";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "ArrowDown";
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "ArrowLeft";
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "ArrowRight";
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER: return "Enter";
+            default: return null;
+        }
+    }
+
+    private void exitApp() {
+        finishAndRemoveTask();
+        android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // בטלוויזיה: יציאה למסך הבית (כפתור הבית בשלט) סוגרת את האפליקציה לגמרי,
+        // חוץ מאשר בזמן התקנת עדכון (שאז מסך ההתקנה של אנדרואיד מוצג מעליה).
+        if (isTv() && !Updater.busy && !isChangingConfigurations()) {
+            exitApp();
+        }
+    }
+
+    // כפתור הבית בשלט: אנדרואיד מודיע שהמשתמש עוזב - סוגרים את האפליקציה לגמרי
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (isTv() && !Updater.busy) exitApp();
     }
 
     @Override
@@ -262,6 +425,14 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         web.destroy();
         super.onDestroy();
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
     }
 
     private String readAsset(String name) {

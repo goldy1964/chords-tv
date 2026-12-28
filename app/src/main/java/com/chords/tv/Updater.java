@@ -35,6 +35,8 @@ public class Updater {
     static final String APK_NAME = "chords-tv.apk";
 
     private final Activity act;
+    // true בזמן עדכון, כדי שהאפליקציה לא תיסגר כשמסך ההתקנה מופיע מעליה
+    static volatile boolean busy = false;
 
     Updater(Activity act) {
         this.act = act;
@@ -81,6 +83,7 @@ public class Updater {
     }
 
     private void startUpdate(String url) {
+        busy = true;
         // אנדרואיד 8 ומעלה: צריך לאשר פעם אחת שהאפליקציה רשאית להתקין עדכונים
         if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
             Toast.makeText(act, "אשרו \"התקנת אפליקציות לא מוכרות\" עבור אקורדים, וחזרו כדי לעדכן", Toast.LENGTH_LONG).show();
@@ -95,6 +98,7 @@ public class Updater {
             try {
                 install(url);
             } catch (Exception e) {
+                busy = false;
                 act.runOnUiThread(() -> Toast.makeText(act, "העדכון נכשל. נסו שוב מאוחר יותר.", Toast.LENGTH_LONG).show());
             }
         }).start();
