@@ -226,8 +226,9 @@
       if (spotify.ready && spotify.playlistId(area.value)) return fromSpotify(title.value.trim(), area.value);
       note.hidden = false;
       if (!songs.length) {
-        note.textContent = /spotify/i.test(area.value)
-          ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".' : 'קישור של Spotify עוד לא נתמך. הדבק את שמות השירים, שיר בכל שורה.')
+        note.textContent = /spotify\.com\/([\w-]+\/)?track\//i.test(area.value) ? 'זה קישור לשיר אחד. הדבק אותו בתיבת החיפוש שבמסך הראשי.'
+          : /spotify/i.test(area.value)
+          ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".' : 'מקישור לפלייליסט אי אפשר לקרוא את השירים. הדבק את שמות השירים, שיר בכל שורה.')
           : 'הדבק קודם את שמות השירים, שיר בכל שורה.';
         return;
       }
@@ -483,5 +484,5 @@
   addMenuItem();
   var waiting = spotify.ready && spotify.pending(); // חזרנו עכשיו מההתחברות ל-Spotify: ממשיכים מאותו מקום
   if (waiting) { show(); fromSpotify(waiting.name, waiting.link); }
-  window.__importList = { parse: parse, look: look };
+  window.__importList = { parse: parse, look: look, plain: plain };
 })();
