@@ -6,12 +6,7 @@
   try { model = app.model(); } catch (e) { app = null; } // לא באפליקציה: דפדפן רגיל
   var tv = / TV$/.test(model);
 
-  // ---------- תקופת ניסיון ----------
-  // עד שההתחברות נפתחת לכולם, הכפתור מופיע רק בטלוויזיות Sony BRAVIA ובמכשיר שנכנס פעם אחת לכתובת ‎/?sync=1
-  try {
-    if (/[?&]sync=1\b/.test(location.search)) localStorage.setItem('syncTrial', '1');
-    if (!/BRAVIA/i.test(model) && localStorage.getItem('syncTrial') !== '1') return;
-  } catch (e) { return; } // אין זיכרון במכשיר - אין מה לסנכרן
+  try { localStorage.getItem('playlists'); } catch (e) { return; } // אין זיכרון במכשיר - אין מה לסנכרן
 
   // ---------- המידע במכשיר ----------
   var writing = false; // אנחנו עצמנו כותבים עכשיו, זה לא שינוי של המשתמש
