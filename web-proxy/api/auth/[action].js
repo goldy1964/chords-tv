@@ -20,7 +20,7 @@ function start(req, res) {
   const state = secret(), verifier = secret(), code = cleanCode(req.query.c) || '';
   res.setHeader('Set-Cookie', cookie('chords_o', [state, verifier, code].join('.'), 600));
   const q = new URLSearchParams({
-    client_id: ID, redirect_uri: CALLBACK, response_type: 'code', scope: 'openid email', state,
+    client_id: ID, redirect_uri: CALLBACK, response_type: 'code', scope: 'openid email profile', state,
     code_challenge: Buffer.from(sha(verifier), 'hex').toString('base64url'), code_challenge_method: 'S256',
     prompt: 'select_account', hl: 'iw',
   });
@@ -50,6 +50,9 @@ async function callback(req, res) {
   // התשובה הגיעה ישירות מ-Google בחיבור מאובטח, ולכן מספיק לבדוק שהיא מיועדת לנו ובתוקף
   const t = JSON.parse(Buffer.from(String((await r.json()).id_token).split('.')[1], 'base64url').toString());
   if (t.aud !== ID || !/^(https:\/\/)?accounts\.google\.com$/.test(t.iss) || t.exp * 1000 < Date.now() || !t.sub) return fail('google');
+  // השם שמור פעם אחת לחשבון, ולא לכל מכשיר: כך גם מכשירים שכבר מחוברים מקבלים אותו בסנכרון הבא
+  const name = String(t.name || '').trim().slice(0, 80);
+  if (name) await redis([['HSET', 'cd:' + t.sub, 'n', name]]);
   await createSession(res, { sub: String(t.sub), email: String(t.email || '') });
   res.setHeader('Set-Cookie', [...res.getHeader('Set-Cookie'), cookie('chords_o', '', 0)]);
   return res.redirect(302, code ? '/link?c=' + code : '/');

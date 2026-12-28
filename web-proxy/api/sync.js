@@ -1,5 +1,5 @@
 // הפלייליסטים וקצב השירים של המשתמש המחובר.
-// GET ?v=5  - מחזיר את המידע, או 204 אם אין חדש מאז גרסה 5.
+// GET ?v=5  - מחזיר את המידע, או 204 אם אין חדש מאז גרסה 5 (ואז השם של המשתמש נמצא בכותרת X-Name).
 // POST {v, data} - שומר, רק אם אף מכשיר אחר לא שמר בינתיים. אחרת 409 עם המידע העדכני, והמכשיר מאחד ומנסה שוב.
 import { currentUser, fromOurSite, sha, noSession, redis } from '../lib/accounts.js';
 
@@ -32,13 +32,16 @@ export default async function handler(req, res) {
     }
     const key = 'cd:' + user.sub;
     const load = async () => {
-      const [[v, d]] = await redis([['HMGET', key, 'v', 'd']]);
-      return { v: Number(v) || 0, data: d ? JSON.parse(d) : { pl: [], bpm: {} }, email: user.email, uid: sha(user.sub).slice(0, 16) };
+      const [[v, d, n]] = await redis([['HMGET', key, 'v', 'd', 'n']]);
+      return { v: Number(v) || 0, data: d ? JSON.parse(d) : { pl: [], bpm: {} }, email: user.email, name: n || '', uid: sha(user.sub).slice(0, 16) };
     };
     if (req.method === 'GET') {
       if (req.query.v) {
-        const [v] = await redis([['HGET', key, 'v']]);
-        if (String(v || 0) === String(req.query.v)) return res.status(204).end();
+        const [[v, n]] = await redis([['HMGET', key, 'v', 'n']]);
+        if (String(v || 0) === String(req.query.v)) {
+          res.setHeader('X-Name', encodeURIComponent(n || ''));
+          return res.status(204).end();
+        }
       }
       return res.json(await load());
     }

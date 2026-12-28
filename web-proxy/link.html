@@ -48,7 +48,7 @@ button,.go{box-sizing:border-box;display:flex;align-items:center;justify-content
     i.focus();
   }
   function login(note) {
-    var a = el('a', 'התחברות עם Google', 'go main'), s = el('small', 'נשמרים רק כתובת המייל, הפלייליסטים וקצב השירים. '), p = el('a', 'מידע על פרטיות');
+    var a = el('a', 'התחברות עם Google', 'go main'), s = el('small', 'נשמרים רק השם, כתובת המייל, הפלייליסטים וקצב השירים. '), p = el('a', 'מידע על פרטיות');
     a.href = '/api/auth/start?c=' + code; p.href = '/privacy'; s.appendChild(p);
     var d = document.createElement('div');
     d.append(a, document.createElement('br'), s);
