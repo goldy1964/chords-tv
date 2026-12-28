@@ -147,6 +147,19 @@
     return next(0);
   }
 
+  var loading;
+  function reader() { // הקובץ נטען רק כשמוסיפים צילום
+    if (loading) return loading;
+    loading = new Promise(function (done, fail) {
+      var s = document.createElement('script');
+      s.src = '/screenshot.js';
+      s.onload = done;
+      s.onerror = function () { loading = null; fail(new Error('load')); };
+      document.head.appendChild(s);
+    });
+    return loading;
+  }
+
   // ---------- המסך ----------
   var spotify = window.spotifyList || { signedIn: function () { return false; } }; // אם הקובץ לא נטען, ההדבקה עדיין עובדת
   var make = window.ytParts.make, page, body, run = 0, rows = [], tv = false;
@@ -155,7 +168,7 @@
     '.pl-view>.il-open{display:block;width:100%;margin:0 0 14px;padding:11px 14px;border:1px dashed var(--pill-border);border-radius:10px;background:none;color:var(--text);font:600 15px system-ui,sans-serif;cursor:pointer}' +
     '.il{max-width:760px;margin:0 auto;font-size:16px;line-height:1.5}.il p{margin:0 0 12px}.il .il-dim{color:var(--muted);font-size:14px}' +
     '.il textarea,.il input{box-sizing:border-box;width:100%;margin:0 0 12px;padding:11px 13px;border:1px solid var(--pill-border);border-radius:12px;background:var(--surface);color:var(--text);font:16px/1.5 system-ui,sans-serif}' +
-    '.il-field{display:block;margin:0 0 4px;font-weight:600}.il-field textarea,.il-field input{margin-top:6px;font-weight:400}.bt .il-link{display:block;margin-top:10px;padding:9px 16px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
+    '.bt .il-shot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.il-field{display:block;margin:0 0 4px;font-weight:600}.il-field textarea,.il-field input{margin-top:6px;font-weight:400}.bt .il-link{display:block;margin-top:10px;padding:9px 16px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il textarea{height:34vh;min-height:130px;resize:vertical}' +
     '.bt .il-spot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:0;border-radius:999px;background:#1ed760;color:#08150c;font-weight:700}.il-logo{display:block;width:102px;height:32px;margin:0 0 14px;background:currentColor;-webkit-mask:url(/spotify-logo.svg) center/contain no-repeat;mask:url(/spotify-logo.svg) center/contain no-repeat}.il-lists .il-text b{white-space:normal}.il-pair{display:flex;align-items:center;gap:22px;margin:0 0 14px}.il-qr{flex:none;box-sizing:border-box;width:216px;padding:12px;border-radius:14px;background:#fff;line-height:0}.il-code{display:block;margin:0 0 12px;font:700 38px ui-monospace,monospace;letter-spacing:6px;direction:ltr;text-align:right}@media(max-width:560px){.il-pair{flex-direction:column}.il-code{text-align:center}}.il a{display:block;margin:0 0 12px;color:inherit}.bt .il-out{padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il .il-acts .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il button:disabled{opacity:.45}' +
@@ -227,7 +240,7 @@
       if (note.hidden) return false;
       note.textContent = song ? 'זה קישור לשיר אחד, ומחפשים אותו בתיבת החיפוש. '
         : /spotify/i.test(all) ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".'
-          : 'זה קישור של Spotify, ואי אפשר לקרוא ממנו את השירים. כתוב או הדבק בתיבה הגדולה את שמות השירים, שיר בכל שורה.')
+          : 'זה קישור של Spotify, ואי אפשר לקרוא ממנו את השירים. הוסף צילום מסך של הפלייליסט, או כתוב בתיבה הגדולה את שמות השירים.')
         : 'כאן מדביקים שמות של שירים, ולא קישורים. שיר בכל שורה.';
       if (song) note.append(button('חפש את השיר הזה', function () {
         close();
@@ -254,19 +267,60 @@
       l.append(input);
       return l;
     }
+    // צילומי מסך של הפלייליסט: השמות נקראים במכשיר עצמו (screenshot.js) ונכנסים לתיבה, ושם אפשר לתקן אותם
+    var mine = run, pick = make('input'), shot = button('📷 הוסף צילום מסך', function () {
+      var app = window.ChordsTvApp;
+      if (!app || app.canPickFiles && app.canPickFiles()) return pick.click();
+      say('כדי לבחור צילום צריך את הגרסה החדשה של האפליקציה. סגור את האפליקציה, פתח אותה שוב ואשר את העדכון.');
+    }, 'il-shot');
+    function say(text) { note.hidden = false; note.textContent = text; }
+    pick.type = 'file';
+    pick.accept = 'image/*';
+    pick.multiple = true;
+    pick.hidden = true;
+    pick.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(pick.files), added = 0, bad = 0;
+      pick.value = ''; // כדי שאפשר יהיה לבחור שוב את אותו צילום
+      if (!files.length) return;
+      shot.disabled = go.disabled = true;
+      files.reduce(function (p, f, i) {
+        return p.then(function () {
+          if (mine !== run) return;
+          say(files.length > 1 ? 'קורא צילום ' + (i + 1) + ' מתוך ' + files.length + '…' : 'קורא את הצילום… בפעם הראשונה זה לוקח קצת יותר.');
+          return reader().then(function () { return window.readScreenshot(f); }).then(function (songs) {
+            if (mine !== run) return;
+            var have = parse(area.value).map(function (s) { return norm(s.a) + '|' + norm(s.b); });
+            songs = songs.filter(function (s) { // הצילומים חופפים זה את זה בגלילה
+              var k = norm(s.title) + '|' + norm(s.artist);
+              return have.indexOf(k) < 0 && have.push(k);
+            });
+            added += songs.length;
+            if (songs.length) area.value = (area.value.trim() + '\n' + songs.map(function (s) { return s.title + (s.artist ? ' - ' + s.artist : ''); }).join('\n')).trim();
+          }).catch(function () { bad++; });
+        });
+      }, Promise.resolve()).then(function () {
+        if (mine !== run) return;
+        shot.disabled = go.disabled = false;
+        say(added ? (added === 1 ? 'נוסף שיר אחד' : 'נוספו ' + added + ' שירים') + '. עבור על הרשימה ותקן שמות שנקראו לא נכון, ואז לחץ "מצא אקורדים".' + (bad ? ' ' + bad + ' מהצילומים לא נקראו.' : '')
+          : bad ? 'לא הצלחתי לקרוא את הצילום. בדוק את החיבור לאינטרנט ונסה שוב.'
+          : 'לא מצאתי שירים חדשים בצילום. צלם את מסך הפלייליסט ב-Spotify, כך שיראו את שמות השירים והזמרים.');
+        area.scrollTop = area.scrollHeight;
+      });
+    });
     [title, area].forEach(function (x) { x.addEventListener('input', aboutLink); });
     title.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
     acts.append(go);
     var green = spotify.ready && button(spotify.signedIn() ? '♫ הפלייליסטים שלי ב-Spotify' : '♫ התחבר ל-Spotify ובחר פלייליסט', function () { fromSpotify(title.value.trim(), ''); }, 'il-spot');
     fill([
       green,
-      make('p', '', (green ? 'או הדבק קישור לפלייליסט ב-Spotify, או רשימת שירים.' : 'כתוב או הדבק שמות של שירים, שיר בכל שורה: שם השיר, מקף, ושם הזמר.') + ' האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
+      make('p', '', (green ? 'או הדבק קישור לפלייליסט ב-Spotify, או רשימת שירים.' : (tv ? 'כתוב ' : 'צלם את הפלייליסט ב-Spotify והוסף כאן את הצילום, או כתוב ') + 'שמות של שירים, שיר בכל שורה: שם השיר, מקף, ושם הזמר.') + ' האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
       tv ? make('p', 'il-warn', 'בטלוויזיה קשה להקליד רשימה. נוח יותר לייבא בטלפון או במחשב, ועם סנכרון הפלייליסט יופיע גם כאן.') : null,
+      tv ? null : shot, tv ? null : pick,
       field('השירים', area), field('שם לפלייליסט החדש (לא חובה)', title), note, acts,
       make('p', 'il-dim', 'אפשר גם להדביק טבלה עם עמודות של שיר ואמן. עד ' + MAX + ' שירים בפעם אחת.'),
       spotify.signedIn() ? button('התנתק מ-Spotify', function () { spotify.signOut(); start(title.value, area.value); }, 'il-out') : null,
     ]);
-    (green || (tv ? go : area)).focus({ preventScroll: true });
+    (green || (tv ? go : shot)).focus({ preventScroll: true });
   }
 
   // ---------- קישור של Spotify ----------
