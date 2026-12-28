@@ -238,6 +238,12 @@
     var menu = document.querySelector('.menu-btn');
     if (menu) menu.focus({ preventScroll: true });
   }
+  // הודעת סיום: נסגרת לבד וחוזרים למסך הראשי. אם המשתמש כבר עבר למסך אחר - לא נוגעים.
+  function done(title, text) {
+    var here = ++pairing;
+    fill(make('h2', '', title), make('p', '', text), button('סגור', close, 'sy-main'));
+    setTimeout(function () { if (here === pairing && !page.hidden) close(); }, 4000);
+  }
   function home() {
     if (signedIn()) mine(); else signIn();
   }
@@ -356,7 +362,7 @@
           localStorage.removeItem('syncBase');
           write('playlists', []);
           if (window.__setPlaylists) window.__setPlaylists([]);
-          fill(make('h2', '', 'התנתקת. להתראות!'), make('p', '', 'הפלייליסטים שמורים בחשבון שלך, ויחזרו לכאן כשתתחבר שוב.'), button('סגור', close, 'sy-main'));
+          done('התנתקת. להתראות!', 'הפלייליסטים שמורים בחשבון שלך, ויחזרו לכאן כשתתחבר שוב.');
         }).catch(function () { failed(askOut); });
       }));
   }
@@ -368,7 +374,7 @@
         call('auth/delete', {}).then(function (r) {
           if (!r.ok) throw new Error(r.status);
           localStorage.removeItem('syncBase');
-          fill(make('p', '', 'המידע נמחק והסנכרון כובה.'), button('סגור', close, 'sy-main'));
+          done('המידע נמחק', 'הסנכרון כובה בכל המכשירים.');
         }).catch(function () { failed(askDelete); });
       }));
   }
