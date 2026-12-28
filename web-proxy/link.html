@@ -86,6 +86,7 @@ button,.go{box-sizing:border-box;display:flex;align-items:center;justify-content
   }).then(function (info) {
     if (!info.email) login();
     else if (!info.found) askCode('תוקף הקוד הסתיים. בקש קוד חדש במכשיר והקלד אותו כאן.');
+    else if (!info.named) location.replace('/api/auth/start?again=1&c=' + code); // מביאים את השם מ-Google, וחוזרים לכאן לאישור
     else confirm(info);
   }).catch(oops);
 })();

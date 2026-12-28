@@ -117,7 +117,7 @@
   }
   function step(tries) {
     var base = account();
-    return call('sync' + (base ? '?v=' + base.v : '')).then(function (r) {
+    return call('sync' + (base ? '?v=' + base.v + '&u=' + base.uid : '')).then(function (r) {
       if (r.status === 204) return push(base, { v: base.v, data: base, email: base.email, name: decodeURIComponent(r.headers.get('X-Name') || ''), uid: base.uid }, tries);
       return answer(r, base, tries);
     });
@@ -270,7 +270,7 @@
       go.appendChild(make('span', '', 'התחברות עם Google'));
       act.appendChild(go);
     }
-    fill(make('h2', '', 'התחברות לחשבון שלך'), ways, button(tv ? 'ביטול' : 'המשך בלי להתחבר', close), more);
+    fill(make('h2', '', 'התחברות לחשבון שלך'), ways, button(tv || signedIn() ? 'ביטול' : 'המשך בלי להתחבר', close), more);
     body.className = 'sy sy-login' + (tv ? ' sy-tv' : '');
     if (!tv) scan.append(make('small', '', 'ודא שזה הקוד שמופיע גם בטלפון:'), code);
 
@@ -322,9 +322,11 @@
     if (a) who.append(face(a, 'sy-face big'));
     who.append(make('h2', a && a.name ? 'sy-name' : '', a && a.name || 'החשבון שלי'), make('p', 'sy-dim', a ? a.email : ''), make('p', 'sy-state'));
     fill(who,
-      button('סנכרן עכשיו', syncAndClose, 'sy-main'), a && !a.name && (!app || app.openBrowser) ? button('הצגת השם שלי מ-Google', function () {
-        if (app) app.openBrowser(location.origin + '/api/auth/start'); else location.href = '/api/auth/start';
-      }) : null,
+      // מי שהתחבר לפני שהתחלנו לבקש את השם: אישור אחד ב-Google, והשם מופיע בכל המכשירים שלו
+      a && !a.name ? button('הצגת השם שלי מ-Google', function () {
+        if (app) signIn(); else location.href = '/api/auth/start?again=1';
+      }, 'sy-main') : null,
+      button('סנכרן עכשיו', syncAndClose, a && !a.name ? '' : 'sy-main'),
       button('התנתק', askOut), button('מחיקת המידע שלי מהחשבון', askDelete));
     paint();
   }
