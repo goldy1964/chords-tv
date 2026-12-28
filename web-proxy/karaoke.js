@@ -2,8 +2,9 @@
 // הכרטיסים, הנגן והעיצוב משותפים עם לשונית Backing Track (הקובץ backing-track.js נטען לפני הקובץ הזה).
 (function () {
   var CSS =
-    '.bt.kr{display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000b;padding:16px}' +
-    '.kr-box{display:flex;flex-direction:column;box-sizing:border-box;width:min(900px,100%);max-height:100%;padding:16px 18px;' +
+    // במסך רחב נגללת החלונית כולה ולא רק הרשימה: קוד השלט לא רואה כפתורים שנחתכו בתוך רשימה נגללת
+    '.bt.kr{display:flex;background:#000b;padding:16px}' +
+    '.kr-box{display:flex;flex-direction:column;box-sizing:border-box;width:min(900px,100%);margin:auto;padding:16px 18px;' +
     'border-radius:18px;background:var(--bg);border:1px solid var(--pill-border);box-shadow:0 12px 40px #0008}' +
     '.kr-box .bt-head{flex:none;align-items:flex-start}' +
     '.kr-song{display:flex;align-items:center;gap:14px;flex:1;min-width:0}' +
@@ -11,10 +12,11 @@
     'font-size:44px;background:var(--surface-2) center/cover}' +
     '.kr-names{min-width:0}.kr-names h2{white-space:normal}' +
     '.kr-names div{margin-top:4px;color:var(--muted)}' +
-    '.kr-scroll{overflow-y:auto;min-height:0;padding:5px;margin:-5px}' +
+    '.kr-scroll{padding:5px;margin:-5px}' +
     '.kr-scroll .bt-msg{padding:28px 4px;text-align:center}' +
-    '@media(max-width:520px){.bt.kr{align-items:flex-end;padding:0}' +
-    '.kr-box{max-height:82%;border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}}';
+    '.kr-best{position:absolute;top:6px;right:6px;background:var(--pill-main);color:#141414;border-radius:5px;padding:1px 7px;font-size:12px;font-weight:700}' +
+    '@media(max-width:520px){.bt.kr{overflow:hidden;padding:0}.kr-scroll{overflow-y:auto;min-height:0}' +
+    '.kr-box{max-height:82%;margin:auto 0 0;border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}}';
 
   var make = window.ytParts.make, panel, poster, title, singer, msg, list, shownFor = '', request = 0, posterRequest = 0;
 
@@ -58,7 +60,7 @@
     show();
     panel.querySelector('.bt-x').focus({ preventScroll: true });
     var song = name + ' ' + artist;
-    if (song === shownFor) focusFirst(); else { showPoster(name, artist); search(song, name); }
+    if (song === shownFor) focusFirst(); else { showPoster(name, artist); search(song, name, artist); }
   }
   function show() {
     panel.hidden = false;
@@ -68,6 +70,11 @@
     request++;
     panel.hidden = true;
     window.ytParts.setBehind(false);
+    focusButton();
+    // אחרי OK על ✕ קוד השלט מעביר את הסימון לכפתור התפריט, לכן מחזירים אותו שוב
+    setTimeout(function () { if (panel.hidden) focusButton(); }, 250);
+  }
+  function focusButton() {
     var b = document.querySelector('.kr-open');
     if (b) b.focus({ preventScroll: true });
   }
@@ -75,13 +82,72 @@
     if (list.firstChild) list.firstChild.focus({ preventScroll: true });
   }
 
-  // לפחות חצי ממילות שם השיר מופיעות בכותרת. לשיר לא מוכר יוטיוב מציע קריוקי של שירים אחרים.
-  function sameSong(videoTitle, name) {
-    var words = plain(name).split(' '), inTitle = plain(videoTitle).split(' ');
-    return words.filter(function (w) { return inTitle.indexOf(w) >= 0; }).length * 2 >= words.length;
+  // ---------- בחירה ודירוג ----------
+  // כמה ממילות השם (0 עד 1) מופיעות בכותרת הסרטון
+  function share(words, videoTitle) {
+    var inTitle = plain(videoTitle).split(' ');
+    words = plain(words).split(' ');
+    return words.filter(function (w) { return inTitle.indexOf(w) >= 0; }).length / words.length;
+  }
+  function seconds(length) { return length.split(':').reduce(function (sum, n) { return sum * 60 + Number(n); }, 0); }
+
+  // רק קריוקי של השיר הזה. "פלייבק" בכותרת, בלי "מילים", הוא בדרך כלל בלי מילים, וסרטון קצר מאוד הוא רק קטע לדוגמה.
+  function fits(v, name) {
+    var t = v.title;
+    return (/מילים|lyrics/i.test(t) ? /קריוקי|פלייבק|karaoke|playback|instrumental/i.test(t) : /קריוקי|karaoke/i.test(t) && !/פלייבק/.test(t)) &&
+      !/ליווי|דמו|\bdemo\b|(no|without) lyrics|ללא מילים|בלי מילים/i.test(t) &&
+      share(name, t) >= 0.5 && seconds(v.length) >= 100;
+  }
+  // הטובה ביותר: של אותו זמר, פופולרית, וקרובה למקור (לא בסולם אחר ולא בכלי אחד)
+  function score(v, artist, place) {
+    return (artist ? 3 * share(artist, v.title) : 0) + Math.log10((v.views || 0) + 10) - place * 0.1 -
+      (/בנות|בנים|סולם|מקוצרת|\bkey\b|female|\bmale\b/i.test(v.title) ? 0.7 : 0) -
+      (/פסנתר|גיטרה|piano|guitar|acoustic|אקוסטי/i.test(v.title + ' ' + v.channel) ? 0.5 : 0);
   }
 
-  function search(song, name) {
+  // האם מילים מתחלפות על המסך? יוטיוב שומר 3 תמונות מתוך כל סרטון. אם שלושתן זהות, זו תמונה קבועה בלי מילים.
+  function framePixels(id, n) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onerror = reject;
+      img.onload = function () {
+        var c = document.createElement('canvas');
+        c.width = 160; c.height = 90;
+        var g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, 160, 90);
+        resolve(g.getImageData(0, 0, 160, 90).data);
+      };
+      img.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/mq' + n + '.jpg';
+    });
+  }
+  function changed(a, b) {
+    var count = 0;
+    for (var i = 0; i < a.length; i += 4) {
+      if (Math.abs((a[i] - b[i]) * 0.3 + (a[i + 1] - b[i + 1]) * 0.59 + (a[i + 2] - b[i + 2]) * 0.11) > 50) count++;
+    }
+    return count;
+  }
+  function hasWords(v) {
+    var check = Promise.all([1, 2, 3].map(function (n) { return framePixels(v.id, n); })).then(function (f) {
+      return Math.max(changed(f[0], f[1]), changed(f[1], f[2]), changed(f[0], f[2])) > 40;
+    });
+    // אם אי אפשר לבדוק, או שהרשת איטית, לא פוסלים את הסרטון
+    var giveUp = new Promise(function (resolve) { setTimeout(resolve, 4000, true); });
+    return Promise.race([check, giveUp]).catch(function () { return true; });
+  }
+
+  function best(items, name, artist) {
+    var picked = items.filter(function (v) { return fits(v, name); })
+      .map(function (v, place) { return { v: v, score: score(v, artist, place) }; })
+      .sort(function (a, b) { return b.score - a.score; })
+      .slice(0, 12).map(function (x) { return x.v; });
+    return Promise.all(picked.map(hasWords)).then(function (ok) {
+      return picked.filter(function (v, i) { return ok[i]; });
+    });
+  }
+
+  function search(song, name, artist) {
     var mine = ++request;
     shownFor = '';
     list.textContent = '';
@@ -92,12 +158,17 @@
       if (!r.ok) throw new Error(r.status);
       return r.json();
     }).then(function (data) {
+      return best(data.items, name, artist);
+    }).then(function (items) {
       if (mine !== request) return;
-      // רק סרטונים שכתוב בהם שהם קריוקי או פלייבק, כדי שלא יופיע ביצוע רגיל של השיר
-      var items = data.items.filter(function (v) { return /קריוקי|פלייבק|karaoke|playback|instrumental/i.test(v.title) && sameSong(v.title, name); }).slice(0, 12);
       msg.hidden = items.length > 0;
-      msg.textContent = 'לא נמצאה גרסת קריוקי לשיר הזה.';
-      items.forEach(function (v) { list.appendChild(window.ytParts.card(v, choose)); });
+      msg.textContent = 'לא נמצאה גרסת קריוקי עם מילים לשיר הזה.';
+      items.forEach(function (v, i) {
+        var card = window.ytParts.card(v, choose);
+        // בלי שם הזמר בכותרת אי אפשר לדעת שזה באמת אותו שיר, לכן לא ממליצים
+        if (i === 0 && artist && share(artist, v.title) >= 0.5) card.querySelector('.bt-pic').appendChild(make('span', 'kr-best', '⭐ מומלץ'));
+        list.appendChild(card);
+      });
       shownFor = song;
       focusFirst();
     }).catch(function () {
