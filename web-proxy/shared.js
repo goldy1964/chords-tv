@@ -5,10 +5,15 @@
   var S = window.__chordsSync, make = window.ytParts && window.ytParts.make;
   if (!S || !make) return;
   var MODES = {
-    all: ['👥', 'משותף', 'כל הנגנים רואים אותו, ויכולים להוסיף, להסיר ולסדר שירים.'],
-    view: ['🔒', 'לא ניתן לעריכה', 'כל הנגנים רואים אותו, ורק אתה יכול לשנות.'],
+    all: ['👥', 'משותף', 'נגן שרוצה יכול להצטרף. מי שהצטרף יכול לערוך, ושמו נרשם כאן.'],
+    view: ['🔒', 'לא ניתן לעריכה', 'נגן שרוצה יכול להצטרף, ושמו נרשם כאן. רק אתה יכול לשנות.'],
     none: ['🙈', 'פרטי', 'רק אתה רואה אותו.'],
   };
+
+  // "תומר ג., משה ל. ועוד 3"
+  function names(list, max) {
+    return list.slice(0, max).join(', ') + (list.length > max ? ' ועוד ' + (list.length - max) : '');
+  }
 
   // ---------- מה שידוע במכשיר ----------
   function state() {
@@ -56,6 +61,7 @@
     var there = {};
     server.forEach(function (s) {
       there[s.id] = true;
+      if (old.lists[s.id] && s.v < old.lists[s.id].v) s = old.lists[s.id]; // תשובה ישנה מהמאגר: לא חוזרים אחורה
       var was = old.lists[s.id], i = next.findIndex(function (p) { return p.id === s.id; }), here = next[i];
       if (!here && was) { // הוסר במכשיר הזה. נשאר רשום עד שהשרת מאשר.
         now.lists[s.id] = was;
@@ -240,7 +246,7 @@
     }).then(function () {
       if (here === screen) hide();
       paint();
-      toast(MODES[mode][0] + ' ' + (mode === 'none' ? 'הפלייליסט פרטי. רק אתה רואה אותו.' : mode === 'all' ? 'הפלייליסט משותף, וכל הנגנים יכולים לערוך.' : 'כל הנגנים רואים את הפלייליסט, ורק אתה עורך.'));
+      toast(MODES[mode][0] + ' ' + (mode === 'none' ? 'הפלייליסט פרטי. רק אתה רואה אותו.' : mode === 'all' ? 'הפלייליסט פתוח להצטרפות. מי שיצטרף יוכל לערוך.' : 'הפלייליסט פתוח להצטרפות, ורק אתה עורך.'));
     }).catch(function () {
       if (here === screen) msg.textContent = 'לא הצלחתי לשמור. שום דבר לא השתנה. בדוק את החיבור לאינטרנט ונסה שוב.';
     });
@@ -261,7 +267,7 @@
       var first;
       x.lists.forEach(function (p) {
         var b = row(MODES[p.mode][0], p.name, songsCount(p.count) + ' · ' + (p.mine ? 'שלך' : 'של ' + (p.by || 'אחד הנגנים')) +
-          (p.mode === 'view' ? ' · לא ניתן לעריכה' : ''), p.joined && !p.mine ? '✓ אצלך' : '');
+          (p.mode === 'view' ? ' · לא ניתן לעריכה' : ''), p.joined ? '✓ הצטרפת' : '');
         b.addEventListener('click', function () { preview(p); });
         body.append(b);
         if (!first || p.id === focusId) first = b;
@@ -285,11 +291,12 @@
       if (here !== screen) return;
       var have = !!find(p.id);
       msg.textContent = full.mine ? 'הפלייליסט שלך. ' + MODES[full.mode][2]
-        : 'של ' + (full.by || 'אחד הנגנים') + ' · ' + (full.mode === 'all' ? 'גם אתה יכול לערוך: כל שינוי שלך מופיע אצל כולם.' : 'אפשר לנגן ממנו, ורק מי שיצר אותו יכול לשנות.');
-      var go = make('button', 'sh-main', have ? '▶ פתח את הפלייליסט' : '➕ הוסף לפלייליסטים שלי ופתח'), ol = make('ol');
+        : 'של ' + (full.by || 'אחד הנגנים') + ' · ' + (full.mode === 'all' ? 'מי שמצטרף יכול לערוך.' : 'אפשר לנגן ממנו, ורק מי שיצר אותו יכול לשנות.') +
+          (have ? '' : ' אם תצטרף, השם שלך יופיע לבעלים ולמשתתפים.');
+      var go = make('button', 'sh-main', have ? '▶ פתח את הפלייליסט' : '➕ הצטרף לפלייליסט'), ol = make('ol');
       go.addEventListener('click', function () {
         if (have) return openList(p.id);
-        msg.textContent = 'מוסיף…';
+        msg.textContent = 'מצטרף…';
         S.call('shared', { act: 'join', id: p.id }).then(function (r) {
           if (!r.ok) throw new Error(r.status);
           return Promise.resolve(running).then(sync);
@@ -297,7 +304,7 @@
           if (here !== screen) return;
           if (!find(p.id)) throw new Error('not here');
           openList(p.id);
-        }).catch(function () { if (here === screen) msg.textContent = 'לא הצלחתי להוסיף. נסה שוב בעוד רגע.'; });
+        }).catch(function () { if (here === screen) msg.textContent = 'לא הצלחתי לצרף אותך. נסה שוב בעוד רגע.'; });
       });
       full.songs.forEach(function (s) {
         var li = make('li', '', s.title + ' ');
@@ -349,18 +356,18 @@
     }
     Array.prototype.forEach.call(view.querySelectorAll('.pl-card[data-id]'), function (c) {
       var s = known[c.dataset.id], m = MODES[s ? s.mode : 'none'], old = c.querySelector('.sh-tag');
-      var words = !on ? '' : m[0] + ' ' + (s && !s.mine ? 'של ' + (s.by || 'נגן אחר') : m[1]);
+      var words = !on ? '' : m[0] + ' ' + (s && !s.mine ? 'של ' + (s.by || 'נגן אחר') : s && s.with && s.with.length ? 'עם ' + names(s.with, 1) : m[1]);
       if ((old ? old.textContent : '') === words) return;
       if (old) old.remove();
       if (words) c.querySelector('.r-main').after(make('span', 'sh-tag', words));
     });
     var sub = view.querySelector('.pl-sub');
     if (!id || !sub) return;
-    var s = known[id], own = !s || s.mine, m = MODES[s ? s.mode : 'none'];
+    var s = known[id], own = !s || s.mine, m = MODES[s ? s.mode : 'none'], together = s && s.with || [];
     view.classList.toggle('sh-lock', !own && s.mode === 'view');
     var line = !on ? bar('🙈', 'שמור רק במכשיר הזה', 'כדי לשתף עם נגנים אחרים, צריך להתחבר', 'התחבר', function () { S.open(); })
-      : own ? bar(m[0], m[1], m[2], 'שינוי', function () { choose(id); })
-        : bar(m[0], 'של ' + (s.by || 'אחד הנגנים'), s.mode === 'all' ? 'אפשר לערוך. כל שינוי שלך מופיע אצל כולם.' : 'לא ניתן לעריכה. רק מי שיצר אותו יכול לשנות.');
+      : own ? bar(m[0], !s ? m[1] : together.length ? 'משותף עם: ' + names(together, 8) : m[1] + ' · עוד לא הצטרף אף אחד', s && s.mode === 'view' && together.length ? 'לא ניתן לעריכה. ' + m[2] : m[2], 'שינוי', function () { choose(id); })
+        : bar(m[0], 'של ' + (s.by || 'אחד הנגנים') + ' · משתתפים: ' + names(['אתה'].concat(together), 8), s.mode === 'all' ? 'אפשר לערוך. כל שינוי שלך מופיע אצל הבעלים ואצל כל המשתתפים.' : 'לא ניתן לעריכה. רק מי שיצר אותו יכול לשנות.');
     line.dataset.now += id; // הכפתור שייך לפלייליסט מסוים, גם אם הטקסט זהה
     put(view.querySelector('.sh-bar'), line, sub);
     var del = view.querySelector('.pl-delete');
