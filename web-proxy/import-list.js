@@ -180,6 +180,7 @@
   try { tv = / TV$/.test(window.ChordsTvApp.model()); } catch (e) { /* דפדפן רגיל */ }
   var CSS =
     '.pl-view>.il-open{display:block;width:100%;margin:0 0 14px;padding:11px 14px;border:1px dashed var(--pill-border);border-radius:10px;background:none;color:var(--text);font:600 15px system-ui,sans-serif;cursor:pointer}' +
+    '.il-elsewhere{margin:0 0 14px;color:var(--muted);font:15px/1.5 system-ui,sans-serif}' +
     '.il{max-width:760px;margin:0 auto;font-size:16px;line-height:1.5}.il p{margin:0 0 12px}.il .il-dim{color:var(--muted);font-size:14px}' +
     '.il textarea,.il input{box-sizing:border-box;width:100%;margin:0 0 12px;padding:11px 13px;border:1px solid var(--pill-border);border-radius:12px;background:var(--surface);color:var(--text);font:16px/1.5 system-ui,sans-serif}' +
     '.bt .il-shot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.il-field{display:block;margin:0 0 4px;font-weight:600}.il-field textarea,.il-field input{margin-top:6px;font-weight:400}.bt .il-link{display:block;margin-top:10px;padding:9px 16px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
@@ -377,15 +378,14 @@
     var green = linked && button('♫ הפלייליסטים שלי ב-Spotify', function () { fromSpotify(title.value.trim(), ''); }, 'il-spot');
     fill([
       green,
-      make('p', '', (green ? 'הדבק קישור לפלייליסט מ-Spotify, הוסף צילום מסך או כתוב שמות של שירים.' : (tv ? 'כתוב ' : 'צלם את הפלייליסט ב-Spotify והוסף כאן את הצילום, או כתוב ') + 'שמות של שירים, שיר בכל שורה: שם השיר, מקף, ושם הזמר.') + ' האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
-      tv ? make('p', 'il-warn', 'בטלוויזיה קשה להקליד רשימה. נוח יותר לייבא בטלפון או במחשב, ועם סנכרון הפלייליסט יופיע גם כאן.') : null,
-      tv ? null : shot, tv ? null : pick,
+      make('p', '', (green ? 'הדבק קישור לפלייליסט מ-Spotify, הוסף צילום מסך או כתוב שמות של שירים.' : 'צלם את הפלייליסט ב-Spotify והוסף כאן את הצילום, או כתוב שמות של שירים, שיר בכל שורה: שם השיר, מקף, ושם הזמר.') + ' האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
+      shot, pick,
       field(linked ? 'הדבק כאן קישור לפלייליסט מ-Spotify' : 'הדבק קישור לפלייליסט מ-YouTube, או שמות שירים', area),
-      linked ? null : make('p', 'il-dim', 'מ-Spotify עובד כאן קישור לשיר אחד.' + (tv ? '' : ' לפלייליסט שלם מ-Spotify לחץ למעלה על "הוסף צילום מסך".')), field('שם לפלייליסט החדש (לא חובה)', title), note, acts,
+      linked ? null : make('p', 'il-dim', 'מ-Spotify עובד כאן קישור לשיר אחד. לפלייליסט שלם הדבק את הקישור ולחץ "מצא אקורדים", או הוסף למעלה צילום מסך.'), field('שם לפלייליסט החדש (לא חובה)', title), note, acts,
       make('p', 'il-dim', 'אפשר גם להדביק טבלה עם עמודות של שיר ואמן. עד ' + MAX + ' שירים בפעם אחת.'),
       spotify.signedIn() ? button('התנתק מ-Spotify', function () { spotify.signOut(); start(title.value, area.value); }, 'il-out') : null,
     ]);
-    (green || (tv ? go : shot)).focus({ preventScroll: true });
+    (green || shot).focus({ preventScroll: true });
     if (photo) shot.click();
   }
 
@@ -396,29 +396,27 @@
     current = { get: function () { return { name: name, text: '' }; } };
     var app = window.ChordsTvApp, id = spotify.playlistId && spotify.playlistId(link || ''), acts = make('div', 'il-next');
     var canShare = !!(app && app.takeShared), phone = !!app || matchMedia('(pointer: coarse)').matches, mac = /^Mac/.test(navigator.platform);
-    if (id && !tv) acts.append(button('פתח את הפלייליסט ב-Spotify', function () {
+    if (id) acts.append(button('פתח את הפלייליסט ב-Spotify', function () {
       // האפליקציה פותחת בדפדפן רק כתובות של האתר שלנו, והאתר מעביר ל-Spotify (vercel.json)
       if (app && app.openBrowser) app.openBrowser(location.origin + '/open-spotify/' + id);
       else window.open('https://open.spotify.com/playlist/' + id, '_blank', 'noopener');
     }, 'il-main'));
-    var steps = tv ? ['פתח את אפליקציית האקורדים בטלפון.', 'היכנס שם ל"ייבוא רשימת שירים", והדבק את אותו קישור.', 'אם הטלפון והטלוויזיה מחוברים לאותו חשבון, הפלייליסט יופיע גם כאן.']
-      : canShare ? ['צלם את המסך, כך שיראו את שמות השירים והזמרים.', 'לחץ על "שיתוף" בצילום.', 'בחר "אקורדים". השירים ייכנסו לכאן לבד.']
+    var steps = canShare ? ['צלם את המסך, כך שיראו את שמות השירים והזמרים.', 'לחץ על "שיתוף" בצילום.', 'בחר "אקורדים". השירים ייכנסו לכאן לבד.']
       : phone ? ['צלם את המסך, כך שיראו את שמות השירים והזמרים.', 'חזור לכאן.', 'לחץ "הוסף צילום מסך" ובחר את הצילום.']
       : ['לחץ במקלדת ' + (mac ? 'Command + Control + Shift + 4' : 'Windows + Shift + S') + ', וסמן בעכבר את רשימת השירים.', 'חזור לכאן.', 'לחץ ' + (mac ? 'Command' : 'Ctrl') + ' + V. השירים ייכנסו לבד.'];
     var list = make('ol', 'il-steps');
     steps.forEach(function (t) { list.append(make('li', '', t)); });
-    var photo = tv ? null : button('📷 הוסף צילום מסך', function () { start(name, '', true); });
+    var photo = button('📷 הוסף צילום מסך', function () { start(name, '', true); });
     var names = button('✏️ כתוב את שמות השירים', function () {
       start(name, '');
       body.querySelector('textarea').focus();
     });
     var other = make('div', 'il-next');
-    if (photo) other.append(photo);
-    other.append(names);
-    var h = make('h2', 'il-h', tv ? 'את הפלייליסט הזה מייבאים בטלפון' : 'עוד צעד אחד: צילום של הפלייליסט');
+    other.append(photo, names);
+    var h = make('h2', 'il-h', 'עוד צעד אחד: צילום של הפלייליסט');
     h.setAttribute('role', 'status');
     fill([h, make('p', '', 'Spotify לא מאפשרת לאפליקציות אחרות לקרוא את השירים מהקישור, ולכן עוד לא נוצר פלייליסט.'), acts.firstChild && acts, list,
-      tv ? null : make('p', 'il-dim', 'ברשימה ארוכה גלול וצלם שוב. כל הצילומים מתווספים לאותה רשימה.'), other]);
+      make('p', 'il-dim', 'ברשימה ארוכה גלול וצלם שוב. כל הצילומים מתווספים לאותה רשימה.'), other]);
     (acts.firstChild || names).focus({ preventScroll: true });
   }
   // במחשב: צילום שהועתק (Windows + Shift + S) נכנס בהדבקה
@@ -689,10 +687,12 @@
 
   // ---------- הכפתור במסך הפלייליסטים ----------
   function addButton() {
-    var form = document.querySelector('.pl-view>.pl-new'), old = document.querySelector('.il-open');
+    var form = document.querySelector('.pl-view>.pl-new'), old = document.querySelector('.il-open,.il-elsewhere');
     if (!form && old) old.remove(); // נפתח פלייליסט אחד: הכפתור שייך רק למסך הרשימות
     if (!form || old) return;
-    form.after(button('⬇ ייבוא רשימת שירים', open, 'il-open'));
+    // בטלוויזיה לא מייבאים: להדביק, לצלם ולערוך בשלט לא נוח. הרשימות מגיעות אליה בסנכרון.
+    form.after(tv ? make('p', 'il-elsewhere', 'מייבאים רשימה בטלפון או במחשב, והיא מופיעה כאן לבד, באותו חשבון Google.')
+      : button('⬇ ייבוא רשימת שירים', open, 'il-open'));
   }
   // "חיבור ל-Spotify" בתפריט הצדדי: ישר אל הפלייליסטים, או אל ההתחברות
   function addMenuItem() {
