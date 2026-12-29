@@ -191,8 +191,10 @@
     '.il-steps{margin:0 0 14px;padding:0 26px 0 0;font-size:18px}.il-steps li{margin:0 0 9px;padding-inline-start:4px}.il-steps li::marker{font-weight:800}' +
     '.il-rows{display:flex;flex-direction:column;gap:7px;margin:0 0 16px;padding:0;list-style:none}' +
     '.il-row{border-radius:12px;background:var(--surface);overflow:hidden}' +
-    '.bt .il-top{display:flex;align-items:center;gap:11px;width:100%;padding:10px 13px;border:0;background:none;text-align:start}' +
-    '.il-mark{flex:none;width:26px;text-align:center;font-weight:800}.il-ok .il-mark{color:#3ddc84}.il-check .il-mark{color:#ffb340}.il-none .il-mark{color:var(--error)}' +
+    '.il-line{display:flex;align-items:center}.bt .il-del{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-inline-end:6px;padding:0;border:0;border-radius:10px;background:none;color:#ff453a}[data-theme=light] .bt .il-del{color:#c81e14}.il-del svg{width:20px;height:20px}@media(hover:hover){.bt .il-del:hover{background:var(--surface-2)}}' +
+    '.il-gone{background:none;border:1px dashed var(--pill-border)}.il-was{flex:1;min-width:0;padding:4px 13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:14px}.bt .il-back{flex:none;margin:4px 6px;padding:7px 14px;border:0;border-radius:999px;background:var(--surface-2);font-weight:600}' +
+    '.bt .il-top{display:flex;align-items:center;gap:11px;flex:1;min-width:0;padding:10px 13px;border:0;background:none;text-align:start}' +
+    '.il-mark{flex:none;width:26px;text-align:center;font-weight:800}.il-ok .il-mark{color:#3ddc84}.il-check .il-mark{color:#ffb340}.il-none .il-mark{color:var(--muted)}' +
     '.il-text{flex:1;min-width:0}.il-text b,.il-text small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.il-text b{text-align:right}.il-text small{color:var(--muted);font-size:13px}' +
     '.il-more{flex:none;color:var(--muted);font-size:13px}' +
     '.il-opts{display:flex;flex-direction:column;gap:6px;padding:4px 13px 12px}.bt .il-opts button{padding:9px 12px;border:1px solid var(--pill-border);border-radius:10px;background:var(--surface-2);text-align:start}' +
@@ -732,10 +734,11 @@
     acts.lastChild.focus({ preventScroll: true });
     function count() {
       if (mine !== run) return;
-      var ready = rows.filter(function (r) { return r.pick; }).length, busy = done < rows.length;
-      var check = rows.filter(function (r) { return r.state === 'check'; }).length, none = rows.filter(function (r) { return r.state === 'none'; }).length;
+      var here = rows.filter(function (r) { return !r.gone; }), gone = rows.length - here.length;
+      var ready = here.filter(function (r) { return r.pick; }).length, busy = done < rows.length;
+      var check = here.filter(function (r) { return r.state === 'check'; }).length, none = here.filter(function (r) { return r.state === 'none'; }).length;
       status.textContent = busy ? 'מוצא אקורדים… ' + done + ' מתוך ' + rows.length + '. אפשר להמשיך לגלול בינתיים.'
-        : 'סיימתי. נמצאו אקורדים ל-' + ready + ' מתוך ' + rows.length + '.' + (check ? ' ' + check + ' מסומנים ב-? וכדאי לבדוק אותם.' : '') + (none ? ' השירים עם ✗ לא ייכנסו לפלייליסט.' : '');
+        : 'סיימתי. נמצאו אקורדים ל-' + ready + ' מתוך ' + here.length + '.' + (gone ? (gone === 1 ? ' הסרת שיר אחד.' : ' הסרת ' + gone + ' שירים.') : '') + (check ? ' ' + check + ' מסומנים ב-? וכדאי לבדוק אותם.' : '') + (none ? ' שירים בלי אקורדים לא ייכנסו לפלייליסט.' : '');
       save.textContent = busy ? 'שמירה (עוד רגע…)' : (toTv ? 'שלח ' + toScreen + ': ' : 'צור פלייליסט עם ') + songCount(ready);
       save.disabled = busy || !ready;
       if (!save.disabled && document.activeElement === acts.lastChild) save.focus({ preventScroll: true }); // בשלט: ישר אל השמירה
@@ -759,9 +762,29 @@
     });
   }
 
+  // X אדום כציור ולא כתו: מקש החזרה בשלט לוחץ על כפתור שכתוב בו ✕
+  var X = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+  function remove(row, gone) {
+    row.gone = gone;
+    row.open = false;
+    draw(row);
+    row.el.querySelector(gone ? '.il-back' : '.il-del').focus({ preventScroll: true });
+    row.changed();
+  }
   function draw(row) {
     var focus = row.el.contains(document.activeElement), w = row.want, p = row.pick;
     var asked = w.a + (w.b ? ' - ' + w.b : '');
+    if (row.gone) { // השיר הוסר: נשארת במקומו שורה דקה, כדי שאפשר יהיה להתחרט
+      var was = make('span', 'il-was', 'הוסר: ' + (p ? p.title : asked)), back = button('↩ בטל', function () { remove(row, false); }, 'il-back');
+      back.setAttribute('aria-label', 'החזר לרשימה: ' + (p ? p.title : asked));
+      row.el.className = 'il-row il-gone';
+      row.el.textContent = '';
+      var thin = make('div', 'il-line');
+      thin.append(was, back);
+      row.el.append(thin);
+      if (focus) back.focus({ preventScroll: true });
+      return;
+    }
     var top = button('', function () {
       if (row.state === 'wait') return;
       row.open = !row.open;
@@ -771,16 +794,20 @@
     title.dir = 'auto';
     text.append(title, make('small', '', row.state === 'wait' ? 'ממתין…'
       : row.state === 'none' ? (row.failed ? 'אחד האתרים לא ענה. לחץ כדי לנסות שוב' : row.hits.length ? 'נמצא רק אצל אמן אחר. לחץ כדי לבחור' : 'לא נמצאו אקורדים')
-      : row.state === 'off' ? 'לא ייכנס לפלייליסט'
       : row.state === 'check' ? 'ביקשת: ' + asked : p.site));
-    top.append(make('span', 'il-mark', { wait: '…', ok: '✓', check: '?', none: '✗', off: '–' }[row.state]), text);
+    top.append(make('span', 'il-mark', { wait: '…', ok: '✓', check: '?', none: '–' }[row.state]), text);
     if (row.state !== 'wait') {
       top.append(make('span', 'il-more', row.open ? '▴' : 'החלף ▾'));
       top.setAttribute('aria-expanded', row.open);
     }
     row.el.className = 'il-row il-' + row.state;
     row.el.textContent = '';
-    row.el.appendChild(top);
+    var line = make('div', 'il-line'), del = button('', function () { remove(row, true); }, 'il-del');
+    del.innerHTML = X;
+    del.title = 'הסר מהרשימה';
+    del.setAttribute('aria-label', 'הסר מהרשימה: ' + (p ? p.title : asked));
+    line.append(top, del);
+    row.el.appendChild(line);
     if (row.open) row.el.appendChild(options(row, asked));
     if (focus) top.focus({ preventScroll: true });
   }
@@ -798,7 +825,6 @@
       b.dir = 'auto';
       box.appendChild(b);
     });
-    if (row.pick) box.appendChild(button('לא להכניס את השיר הזה', function () { set('off', null); }));
     var form = make('form', 'il-again'), input = make('input'), go = make('button', '', 'נסה שוב');
     input.value = asked;
     input.dir = 'auto';
@@ -824,7 +850,7 @@
   function keep(name) {
     var songs = [], seen = {};
     rows.forEach(function (r) {
-      if (!r.pick || seen[r.pick.url]) return;
+      if (r.gone || !r.pick || seen[r.pick.url]) return;
       seen[r.pick.url] = true;
       songs.push({ url: r.pick.url, title: r.pick.title, artist: r.pick.artist });
     });
