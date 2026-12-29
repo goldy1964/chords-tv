@@ -7,7 +7,7 @@ async function get(path, fields) {
   if (!r.ok) {
     // פלייליסט פרטי, מחוק או קישור משובש. כל שאר השגיאות (מפתח, מכסה יומית) הן תקלה אצלנו.
     const why = (await r.json().catch(() => null))?.error?.errors?.[0]?.reason || '';
-    if (/^playlist(NotFound|ItemsNotAccessible|Forbidden)$|^invalid(PlaylistId|Value)$/.test(why)) return null;
+    if (/^playlist(NotFound|ItemsNotAccessible|Forbidden)$|^invalid$/.test(why) || r.status === 404) return null;
     throw new Error('youtube answered ' + r.status + ' ' + why);
   }
   return r.json();
