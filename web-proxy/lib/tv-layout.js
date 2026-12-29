@@ -1,11 +1,11 @@
-// סידור הכפתורים בעמוד השיר, בכל המכשירים (עד 29.12.2026 - רק בטלוויזיה). הצבעים והסימון של השלט - רק בטלוויזיה.
+// סידור הכפתורים בעמוד השיר, בכל המכשירים (עד 29.12.2026 - רק בטלוויזיה). הסימון של השלט - רק בטלוויזיה.
 //  * כמה טורים: כפתור העימוד עובר מהפס התחתון אל בין "טורים" ל"טרנספוז".
 //  * טור אחד: שורת הגלילה עוברת מהפס התחתון אל מעל שורת הטורים.
 // אין לנו את קוד המקור של האתר, לכן מחליפים קטעים מדויקים בקובץ הבנוי שלו.
 
 // האפליקציה מדווחת על סוג המכשיר דרך ChordsTvApp.model(): "... | TV" או "... | phone".
 // השורה נשארת עם השם pills-bottom, כי קוד השלט (tv.js) מוצא לפיו את כפתורי הגלילה.
-// לכל תיבה צבע משלה. הצבע מופיע רק במסגרת, ורק בתיבה שהסימון של השלט עומד עליה.
+// לכל תיבה צבע משלה, רק במסגרת.
 const COLORS = {
   '.pills-tv>:nth-child(1)': '#ffc629', // גלילה
   '.pills-tv>:nth-child(2)': '#2fd4e6', // מהירות
@@ -15,10 +15,8 @@ const COLORS = {
   '.pill:has([aria-label="טרנספוז למטה"])': '#ff9f43', // טרנספוז
   '.pill:has([aria-label="הגדל גופן"])': '#ff7ac0', // גופן
 };
-const BAR = 'html.tv-keys .song-page .sticky-controls ';
+const BAR = 'html.tv-keys .song-page .pills ';
 const FRAMES =
-  '.sticky-controls{--c:#ffb340}' +
-  Object.entries(COLORS).map(([box, color]) => `.sticky-controls ${box}{--c:${color}}`).join('') +
   // מבטל כאן את המסגרת הכתומה הרגילה של קוד השלט (tv.js)
   `${BAR}.pill button:focus,${BAR}button.pill:focus{outline:none!important;border-radius:999px!important}` +
   `${BAR}.pill:focus-within,${BAR}button.pill:focus{border-color:var(--c);box-shadow:0 0 0 3px var(--c)!important}` +
@@ -27,7 +25,7 @@ const FRAMES =
   // "גלילה" צהוב בעצמו, לכן יש רווח כהה בינו לבין המסגרת
   `${BAR}button.pill-main:focus{border-color:var(--bg);box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--c)!important}` +
   // מקום למסגרת, כדי שלא תיחתך בקצה השורה
-  '.sticky-controls .pills{padding-inline:6px;margin-inline:-6px}' +
+  '.song-page .pills{padding-inline:6px;margin-inline:-6px}.song-page .pills-top{padding-block:6px}' +
   '.sticky-controls .pills-tv{padding-bottom:5px}.sticky-controls .pills-view{padding-block:8px}';
 
 const LAYOUT =
@@ -35,6 +33,32 @@ const LAYOUT =
   '.pills-bottom.pills-tv>:first-child{margin-inline-start:0}.pills-bottom.pills-tv>:last-child{margin-inline-end:0}' +
   '.sticky-controls.stuck .pills-tv{padding-top:10px;padding-inline-start:56px}' +
   '.pills-view [aria-disabled=true]{opacity:.35}';
+// בכל המכשירים: לכל תיבה צבע משלה, והוא מופיע במסגרת רק בתיבה שנמצאים בה (בקשת המשתמש, 29.12.2026):
+// במחשב - כשהעכבר עליה, בטלפון - בתיבה האחרונה שנגעו בה, בטלוויזיה - כשהשלט עליה (FRAMES).
+const OURS = ':not(.ss-all,.ss-back)'; // הכפתורים של song-settings.js נוספים בסוף השורה
+const TOP_COLORS = {
+  '.pills-top>.pill': '#4fd8d0', // חזרות: פתוחות/סגורות
+  '.pills-top>.kr-open+.pill': '#b8dc4a', // פלייליסט
+  '.pills-top>.pill:nth-last-child(2)': '#57b8ff', // הדפסה
+  '.pills-top>.pill:last-child': '#ff7d7d', // PDF
+  [`.pills-top>.pill:nth-last-child(2 of ${OURS})`]: '#57b8ff', // הדפסה, כשיש אחריה כפתורי סולם
+  [`.pills-top>.pill:nth-last-child(1 of ${OURS})`]: '#ff7d7d',
+  '.pills-top>.pill.ss-back': '#c9bfff',
+  '.pills-top>.pill.ss-all': '#ff9f43',
+  '.pills-top>.pill.pill-versions': '#a78bfa', // גרסה אחרת
+  '.pills-top>.pill.kr-open': '#f27be0', // קריוקי
+};
+const HERE = '.song-page .pills>.pill:not(.pill-note)';
+const ring = (at) =>
+  at.map((x) => `html:not(.tv-keys) ${HERE}${x}`).join() + '{border-color:var(--c);box-shadow:inset 0 0 0 1.5px var(--c)}' +
+  // "גלילה" צהוב בעצמו, לכן יש קו כהה בינו לבין המסגרת
+  at.map((x) => `html:not(.tv-keys) .song-page .pills>.pill.pill-main${x}`).join() + '{border-color:var(--c);box-shadow:inset 0 0 0 1.5px var(--c),inset 0 0 0 3.5px var(--bg)}';
+const EVERY_BOX =
+  '.song-page .pill{--c:#ffb340}' +
+  Object.entries({ ...TOP_COLORS, ...COLORS, '.pill-info': '#ffe08a' /* קאפו */ })
+    .map(([box, color]) => `.song-page ${box}{--c:${color}}`).join('') +
+  `@media(hover:hover){${ring([':hover', ':focus-visible', ':has(:focus-visible)'])}}` +
+  `@media(hover:none){${ring([':active', ':focus', ':focus-within'])}}`;
 const CSS =
   // השורות שנשארות בראש המסך תמיד גלויות: מעבר ביניהן בשלט לא מקפיץ את השיר
   '.sticky-controls.stuck *{scroll-margin:0}' +
@@ -77,7 +101,7 @@ function autoFocus() {
 }
 
 export const TV_HEAD =
-  `<style>${LAYOUT}</style>` +
+  `<style>${LAYOUT}${EVERY_BOX}</style>` +
   '<script>try{if(/\\| TV$/.test(window.ChordsTvApp.model())){window.__tvUI=true;' +
   'document.head.appendChild(document.createElement("style")).textContent=' + JSON.stringify(CSS) + ';(' + autoFocus + ')()}}catch(e){}</script>';
 
