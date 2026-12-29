@@ -237,6 +237,7 @@
     });
   }
   // into: הפלייליסט שמוסיפים אליו. בלעדיו נוצרת רשימה חדשה.
+  var SAVED = 'רשימות שכבר שמרת מופיעות לבד בלב ❤, בכל מכשיר שמחובר לאותו חשבון Google.';
   function onTv(into) {
     var mine = ++run, box = make('div', 'il-tv'), qr = make('div', 'il-qr'), side = make('div'), steps = make('ol', 'il-steps');
     current = null;
@@ -248,7 +249,7 @@
     var h = make('h2', 'il-h il-name', into ? '📃 ' + into.name : '➕ רשימה חדשה');
     side.append(steps, make('p', 'il-dim', 'לא צריך להתחבר לשום חשבון.'), wait);
     box.append(qr, side);
-    fill([h, box, acts]);
+    fill([h, box, acts, into ? null : make('p', 'il-dim', '💡 הקוד מביא לכאן רשימה חדשה מהטלפון. ' + SAVED)]);
     typing.focus({ preventScroll: true });
     function again(text) {
       qr.textContent = '';
@@ -563,7 +564,7 @@
       var hint = make('p', 'il-dim', 'קישור מתאים לפלייליסט מ-YouTube. ל-Spotify בחר צילום של הרשימה, ואפשר לבחור כמה צילומים יחד.');
       var h = make('h2', 'il-h il-name', '✓ הטלפון מחובר ' + toScreen);
       h.setAttribute('role', 'status');
-      fill([h, make('p', 'il-got', toName ? 'מה להוסיף לפלייליסט "' + toName + '"?' : 'מה להוסיף?'), big, note, manual, pick, hint]);
+      fill([h, make('p', 'il-got', toName ? 'מה להוסיף לפלייליסט "' + toName + '"?' : 'מה להוסיף?'), big, note, manual, pick, hint, make('p', 'il-dim', '💡 כאן מוסיפים רשימה חדשה. ' + SAVED)]);
       big.firstChild.focus({ preventScroll: true });
       if (photo) shot.click();
       return;
