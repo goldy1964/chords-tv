@@ -4,8 +4,12 @@ const API = 'https://www.googleapis.com/youtube/v3/';
 
 async function get(path, fields) {
   const r = await fetch(API + path + '?' + new URLSearchParams({ ...fields, key: process.env.YOUTUBE_KEY }), { signal: AbortSignal.timeout(8000) });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error('youtube answered ' + r.status);
+  if (!r.ok) {
+    // פלייליסט פרטי, מחוק או קישור משובש. כל שאר השגיאות (מפתח, מכסה יומית) הן תקלה אצלנו.
+    const why = (await r.json().catch(() => null))?.error?.errors?.[0]?.reason || '';
+    if (/^playlist(NotFound|ItemsNotAccessible|Forbidden)$|^invalid(PlaylistId|Value)$/.test(why)) return null;
+    throw new Error('youtube answered ' + r.status + ' ' + why);
+  }
   return r.json();
 }
 
@@ -21,7 +25,8 @@ export default async function handler(req, res) {
     const second = first.nextPageToken ? await get('playlistItems', { ...items, pageToken: first.nextPageToken }) : null;
     const songs = [...first.items, ...(second ? second.items : [])].map((x) => x.snippet)
       .filter((s) => s.videoOwnerChannelTitle) // בלי סרטונים שנמחקו או הוסתרו
-      .map((s) => ({ title: s.title, channel: s.videoOwnerChannelTitle }));
+      .map((s) => ({ title: s.title, channel: s.videoOwnerChannelTitle }))
+      .filter((s, i, all) => all.findIndex((x) => x.title === s.title) === i); // ב"מיקס" של YouTube הרשימה חוזרת על עצמה
     res.setHeader('Cache-Control', 'public, s-maxage=600');
     return res.status(200).json({ name: about?.items?.[0]?.snippet.title || '', songs, total: first.pageInfo.totalResults });
   } catch (e) {
