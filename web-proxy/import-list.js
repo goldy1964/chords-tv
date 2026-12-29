@@ -183,7 +183,7 @@
     '.il{max-width:760px;margin:0 auto;font-size:16px;line-height:1.5}.il p{margin:0 0 12px}.il .il-dim{color:var(--muted);font-size:14px}' +
     '.il textarea,.il input{box-sizing:border-box;width:100%;margin:0 0 12px;padding:11px 13px;border:1px solid var(--pill-border);border-radius:12px;background:var(--surface);color:var(--text);font:16px/1.5 system-ui,sans-serif}' +
     '.bt .il-shot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.il-field{display:block;margin:0 0 4px;font-weight:600}.il-field textarea,.il-field input{margin-top:6px;font-weight:400}.bt .il-link{display:block;margin-top:10px;padding:9px 16px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
-    '.il textarea{height:34vh;min-height:130px;resize:vertical}' +
+    '.il textarea{height:34vh;min-height:130px;resize:vertical}.il textarea.il-paste{height:130px;border:2px dashed #ffb340;font-size:19px}' +
     '.bt .il-spot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:0;border-radius:999px;background:#1ed760;color:#08150c;font-weight:700}.il-logo{display:block;width:102px;height:32px;margin:0 0 14px;background:currentColor;-webkit-mask:url(/spotify-logo.svg) center/contain no-repeat;mask:url(/spotify-logo.svg) center/contain no-repeat}.il-lists .il-text b{white-space:normal}.il-pair{display:flex;align-items:center;gap:22px;margin:0 0 14px}.il-qr{flex:none;box-sizing:border-box;width:216px;padding:12px;border-radius:14px;background:#fff;line-height:0}.il-code{display:block;margin:0 0 12px;font:700 38px ui-monospace,monospace;letter-spacing:6px;direction:ltr;text-align:right}@media(max-width:560px){.il-pair{flex-direction:column}.il-code{text-align:center}}.il a{display:block;margin:0 0 12px;color:inherit}.bt .il-out{padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il .il-acts .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il button:disabled{opacity:.45}' +
     '.bt .il-big button{padding:20px 18px;font-size:19px}.bt .il-big button:not(.il-main){padding:12px;font-size:16px}.il-h{margin:0 0 10px;font-size:22px}.il-next{display:flex;flex-direction:column;gap:10px;margin:0 0 16px}.bt .il-next button{padding:14px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.bt .il-next .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il-warn{color:#ffb340}[data-theme=light] .il-warn{color:#a35200}' +
@@ -510,28 +510,59 @@
       type.hidden = !!text;
       shot.textContent = '📷 בחר צילום מהטלפון';
       shot.className = 'il-main';
-      big.append(button('📋 הדבק את הקישור שהעתקתי', function () {
-        function byHand() {
-          box();
-          area.value = '';
-          area.focus();
-          say('לחץ לחיצה ארוכה בתיבה ובחר "הדבקה", ואז "מצא אקורדים".');
-        }
-        if (!navigator.clipboard || !navigator.clipboard.readText) return byHand();
-        navigator.clipboard.readText().then(function (t) {
+      // הדפדפן לא מסר מה הועתק (Samsung Internet, למשל, עשוי להחזיר ריק): מדביקים ביד, וההמשך לבד
+      var byHand = function () {
+        box();
+        big.hidden = hint.hidden = true;
+        area.value = '';
+        area.placeholder = 'לחיצה ארוכה כאן, ואז "הדבקה"';
+        area.className = 'il-paste';
+        typed.firstChild.data = 'הדבק כאן את הקישור';
+        say('הדפדפן לא מסר לי את מה שהעתקת. לחץ לחיצה ארוכה בתיבה ובחר "הדבקה". השירים יימצאו לבד.');
+        var more = make('div', 'il-next');
+        more.append(button('עוד לא העתקתי: פתח את YouTube', function () {
+          window.open('https://www.youtube.com/feed/playlists', '_blank', 'noopener');
+          say('ב-YouTube פתח את הפלייליסט, לחץ "שיתוף" ואז "העתקת קישור". חזור לכאן והדבק בתיבה.');
+        }), button('חזרה', function () { start(title.value, ''); }));
+        manual.append(more);
+        area.focus();
+      };
+      var pasted = function (t) {
+        t = t.trim();
+        if (!t) return byHand();
+        area.value = t;
+        if (/https?:\/\/|spotify:/i.test(t)) return go.click();
+        box(); // טקסט רגיל לא נשלח לחיפוש לבד: אולי הועתק משהו פרטי
+        say('זה לא קישור. אם אלה שמות של שירים, לחץ "מצא אקורדים".');
+      };
+      // מה שהועתק יכול להיות קישור, וגם צילום מסך: יש טלפונים שמעתיקים כל צילום לבד
+      var copied = function () {
+        var c = navigator.clipboard;
+        function text() { return c.readText().then(function (t) { if (mine === run) pasted(t); }); }
+        if (!c || !c.readText) return Promise.reject();
+        if (!c.read) return text();
+        return c.read().then(function (items) {
           if (mine !== run) return;
-          t = t.trim();
-          if (!t) return say('עוד לא העתקת קישור. ב-YouTube פתח את הפלייליסט, לחץ "שיתוף" ואז "העתקת קישור", וחזור לכאן.');
-          area.value = t;
-          if (/https?:\/\/|spotify:/i.test(t)) return go.click();
-          box(); // טקסט רגיל לא נשלח לחיפוש לבד: אולי הועתק משהו פרטי
-          say('זה לא קישור. אם אלה שמות של שירים, לחץ "מצא אקורדים".');
-        }, function () { if (mine === run) byHand(); });
+          var kind = '', item = items.filter(function (x) { return x.types.indexOf('text/plain') >= 0; })[0];
+          if (item) return item.getType('text/plain').then(function (b) { return b.text(); }).then(function (t) { if (mine === run) pasted(t); });
+          item = items.filter(function (x) { return kind = x.types.filter(function (k) { return /^image\//.test(k); })[0]; })[0];
+          if (item) return item.getType(kind).then(function (b) { if (mine === run) addShots([b]); });
+          return text();
+        }, text);
+      };
+      var before = area.value.length;
+      area.addEventListener('input', function () { // קישור שהודבק ביד: ממשיכים לבד
+        var jump = area.value.length - before;
+        before = area.value.length;
+        if (jump > 15 && (youtubeId(area.value) || /open\.spotify\.com\/\S*playlist\//i.test(area.value))) go.click();
+      });
+      big.append(button('📋 הדבק את מה שהעתקתי', function () {
+        copied().catch(function () { if (mine === run) byHand(); });
       }, 'il-main'), shot, type);
+      var hint = make('p', 'il-dim', 'קישור מתאים לפלייליסט מ-YouTube. ל-Spotify בחר צילום של הרשימה, ואפשר לבחור כמה צילומים יחד.');
       var h = make('h2', 'il-h il-name', '✓ הטלפון מחובר ' + toScreen);
       h.setAttribute('role', 'status');
-      fill([h, make('p', 'il-got', toName ? 'מה להוסיף לפלייליסט "' + toName + '"?' : 'מה להוסיף?'), big, note, manual, pick,
-        make('p', 'il-dim', 'קישור מתאים לפלייליסט מ-YouTube. ל-Spotify בחר צילום של הרשימה, ואפשר לבחור כמה צילומים יחד.')]);
+      fill([h, make('p', 'il-got', toName ? 'מה להוסיף לפלייליסט "' + toName + '"?' : 'מה להוסיף?'), big, note, manual, pick, hint]);
       big.firstChild.focus({ preventScroll: true });
       if (photo) shot.click();
       return;
