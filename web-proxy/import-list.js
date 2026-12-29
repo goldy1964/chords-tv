@@ -95,15 +95,21 @@
   function sure(want, points) { return want.b ? points >= 26 : points >= 20; } // שם זהה, ואמן מתאים אם צוין
 
   // ---------- חיפוש באתרים, דרך השרת המתווך שהאתר כבר משתמש בו ----------
+  // אתר שענה "יותר מדי בקשות" (429): לא פונים אליו דקה, כדי לא להאריך את החסימה. בינתיים מחפשים באתר השני.
+  var REST = 60000, resting = {};
   function load(url) {
+    var host = new URL(url).host;
+    if (resting[host] > Date.now()) return Promise.reject(new Error('resting'));
     var full = '/api/proxy?url=' + encodeURIComponent(url) + '&ua=' + encodeURIComponent(UA);
     function once() {
       return fetch(full).then(function (r) {
+        if (r.status === 429) resting[host] = Date.now() + REST;
         if (!r.ok) throw new Error(r.status);
         return r.text();
       });
     }
-    return once().catch(function () {
+    return once().catch(function (e) {
+      if (e.message === '429') throw e;
       return new Promise(function (go) { setTimeout(go, 1500); }).then(once);
     }).then(function (h) { return new DOMParser().parseFromString(h, 'text/html'); });
   }
@@ -751,7 +757,23 @@
     if (title) { title.value = name; title.setAttribute('aria-label', 'שם הפלייליסט'); }
     var save = button('', function () { keep(title && title.value.trim() || name); }, 'il-main');
     if (toTv) acts.className = 'il-next';
-    acts.append(save, button('חזרה לרשימה', function () { start(title ? title.value : name, text); }));
+    // שירים שלא נמצאו כי אתר לא ענה: מחפשים שוב רק אותם
+    var retry = button('', function () {
+      var again = missed();
+      resting = {};
+      done -= again.length;
+      again.forEach(function (r) { r.state = 'wait'; r.open = false; draw(r); });
+      count();
+      save.parentNode.querySelector('button:not(:disabled):not([hidden])').focus({ preventScroll: true });
+      (function next() {
+        var part = again.splice(0, 3); // בקבוצות קטנות, כדי לא להעמיס שוב
+        if (!part.length || mine !== run) return;
+        Promise.all(part.map(function (r) { return resolve(r, function () { return mine === run; }).then(function () { done++; count(); }); })).then(next);
+      })();
+    });
+    function missed() { return rows.filter(function (r) { return !r.gone && r.state === 'none' && r.failed; }); }
+    retry.hidden = true;
+    acts.append(save, retry, button('חזרה לרשימה', function () { start(title ? title.value : name, text); }));
     rows = songs.map(function (want) {
       var row = { want: want, state: 'wait', hits: [], pick: null, el: make('li', 'il-row'), open: false };
       row.changed = count;
@@ -774,6 +796,10 @@
         : 'סיימתי. נמצאו אקורדים ל-' + ready + ' מתוך ' + here.length + '.' + (gone ? (gone === 1 ? ' הסרת שיר אחד.' : ' הסרת ' + gone + ' שירים.') : '') + (check ? ' ' + check + ' מסומנים ב-? וכדאי לבדוק אותם.' : '') + (none ? ' שירים בלי אקורדים לא ייכנסו לפלייליסט.' : '');
       save.textContent = busy ? 'שמירה (עוד רגע…)' : (toTv ? 'שלח ' + toScreen + ': ' : 'צור פלייליסט עם ') + songCount(ready);
       save.disabled = busy || !ready;
+      var lost = busy ? 0 : missed().length;
+      retry.hidden = !lost;
+      retry.textContent = '🔄 חפש שוב ' + (lost === 1 ? 'שיר אחד' : lost + ' שירים');
+      if (lost) status.textContent += ' אחד האתרים עמוס כרגע ולא ענה על ' + (lost === 1 ? 'שיר אחד' : lost + ' שירים') + '. אפשר לחכות דקה ולחפש אותם שוב.';
       if (!save.disabled && document.activeElement === acts.lastChild) save.focus({ preventScroll: true }); // בשלט: ישר אל השמירה
     }
     function worker() {
