@@ -9,6 +9,7 @@ import { patchSyncHook } from '../lib/sync-hook.js';
 import { patchSongSettings } from '../lib/song-settings.js';
 import { ADD_SONG_HEAD, patchAddSong } from '../lib/add-song.js';
 import { patchJam } from '../lib/jam-hook.js';
+import { patchBusy } from '../lib/busy-hook.js';
 
 const ORIGIN = 'https://chords-app-db8b6.web.app';
 const OLD_PROXY = 'https://chords-proxy.tommer1999.workers.dev';
@@ -36,9 +37,11 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   // הערות בפלייליסטים, והסולם וההגדרות שכל שיר זוכר (שניהם נשענים על backing-track.js ועל shared.js)
   '<script src="/notes.js" defer></script><script src="/song-settings.js" defer></script>' +
   // הפלייליסט שהמארח מציג למשתתפי הג'אם (הקובץ jam-list.js, נשען על backing-track.js)
-  '<script src="/jam-list.js" defer></script>';
+  '<script src="/jam-list.js" defer></script>' +
+  // הודעה ברורה כשאתר האקורדים עמוס ושיר לא נפתח (הקובץ busy.js, נשען על backing-track.js)
+  '<script src="/busy.js" defer></script>';
 // "מספר גרסה" שנוסף לכתובת של קובצי הקוד, כדי שמכשירים ששמרו גרסה ישנה יטענו את החדשה. מעלים אותו בכל שינוי בקוד.
-const VERSION = '?fit=15';
+const VERSION = '?fit=16';
 // קובצי הקוד קוראים זה לזה בשמם. הכתובת חייבת להיות זהה בכולם, כולל מספר הגרסה: אחרת הדפדפן טוען
 // את האתר פעם שנייה, ומסך השיר נסגר (כך קרה בלחיצה על "שמור כ-PDF").
 const versionImports = (js) => js
@@ -70,7 +73,7 @@ export default async function handler(req, res) {
       }
       // האצת חלוקה לטורים בסטרימרים חלשים: האתר מחפש גודל גופן מתאים בצעדים של חצי נקודה
       // (עד ~50 מדידות של כל השיר - 7-9 שניות בטלוויזיה). מחליפים בחיפוש בינארי (~6 מדידות), אותה תוצאה.
-      if (/javascript/.test(type)) body = versionImports(patchJam(patchAddSong(patchSongSettings(patchSettings(patchSyncHook(patchClearSearch(patchTvLayout(body.split(FIT_SLOW).join(FIT_FAST)))))))));
+      if (/javascript/.test(type)) body = versionImports(patchBusy(patchJam(patchAddSong(patchSongSettings(patchSettings(patchSyncHook(patchClearSearch(patchTvLayout(body.split(FIT_SLOW).join(FIT_FAST))))))))));
       return res.send(body);
     }
     return res.send(Buffer.from(await r.arrayBuffer()));

@@ -5,6 +5,7 @@
   "rewrites": [
     { "source": "/", "destination": "/api/site?path=" },
     { "source": "/jam-list.js", "destination": "/jam-list.js" },
+    { "source": "/busy.js", "destination": "/busy.js" },
     { "source": "/link", "destination": "/link.html" },
     { "source": "/spotify", "destination": "/spotify.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
