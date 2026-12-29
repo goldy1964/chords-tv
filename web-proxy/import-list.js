@@ -351,7 +351,9 @@
   // האפליקציה מחזיקה את הצילומים, והאתר מביא אותם ממנה. הם לא יוצאים מהמכשיר.
   var current = null, left = 0;
   function shared() {
-    var app = window.ChordsTvApp, ids = [];
+    var app = window.ChordsTvApp, ids = [], text = '';
+    try { text = app.takeSharedText().trim(); } catch (e) { /* דפדפן רגיל, או גרסה לפני 1.0.4 */ }
+    if (text) return sharedLink(text);
     try { ids = JSON.parse(app.takeShared()); } catch (e) { return; } // דפדפן רגיל, או גרסה ישנה
     if (!ids.length) return;
     Promise.all(ids.map(function (id) {
@@ -362,6 +364,13 @@
     })).then(function (files) {
       addShots(files);
     });
+  }
+  // קישור ששותף מאפליקציה אחרת, למשל פלייליסט מ-YouTube: ממשיכים לבד עד רשימת השירים
+  function sharedLink(text) {
+    show();
+    var id = youtubeId(text);
+    start('', id ? 'https://www.youtube.com/playlist?list=' + id : text);
+    if (/https?:\/\//i.test(text)) current.go(); // טקסט רגיל רק מוצג, ולא נשלח לחיפוש בלי אישור
   }
   function addShots(files) {
     var was = page && !page.hidden && current;
@@ -400,7 +409,7 @@
         : /spotify/i.test(all) ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".'
           : 'קישור לפלייליסט מ-Spotify. לחץ "מצא אקורדים", ונראה לך איך להביא את השירים.')
         : /youtu\.?be/i.test(all) ? 'זה לא קישור לפלייליסט. ב-YouTube פתח את הפלייליסט עצמו, לחץ "שיתוף" ואז "העתקת קישור".'
-        : 'כאן מדביקים שמות של שירים, ולא קישורים. שיר בכל שורה.';
+        : 'הקישור הזה לא מוביל לפלייליסט. אפשר להביא פלייליסט מ-YouTube, או לכתוב שמות של שירים, שיר בכל שורה.';
       if (song && !toTv) note.append(button('מצא אקורדים לשיר הזה', function () {
         close();
         var box = document.querySelector('form.search-pill input'); // משם ממשיך spotify-song.js
@@ -450,7 +459,7 @@
       shot.disabled = go.disabled = true;
       queue = queue.then(function () { if (mine === run) return readAll(files); });
     }
-    current = { form: true, add: add, get: function () { return { name: title.value, text: area.value }; } };
+    current = { form: true, add: add, go: function () { go.click(); }, get: function () { return { name: title.value, text: area.value }; } };
     function readAll(files) {
       var added = 0, bad = 0;
       return files.reduce(function (p, f, i) {
@@ -717,7 +726,9 @@
     });
     var from = source && make('a', 'il-dim', 'שמות השירים מ-' + (site || 'Spotify') + ': ' + name);
     if (from) { from.href = source; from.target = '_blank'; from.rel = 'noopener'; }
-    fill([status, from && !site && logo(), from, cut > 0 ? make('p', 'il-warn', 'הרשימה ארוכה: נלקחו ' + MAX + ' השירים הראשונים, ו-' + cut + ' לא נכללו.') : null, title && fieldFor('שם הפלייליסט', title), acts, list]);
+    var S = window.__chordsSync, app = window.ChordsTvApp; // בטלפון: מה צריך כדי שהרשימה תגיע גם לטלוויזיה
+    var sync = app && !tv && !toTv && S && make('p', 'il-dim', S.signedIn() ? '📺 אחרי השמירה הרשימה תופיע גם בטלוויזיה, אם היא מחוברת לאותו חשבון Google.' : '📺 כדי שהרשימה תופיע גם בטלוויזיה, התחבר בשני המכשירים לאותו חשבון Google (בתפריט הצדדי).');
+    fill([status, sync, from && !site && logo(), from, cut > 0 ? make('p', 'il-warn', 'הרשימה ארוכה: נלקחו ' + MAX + ' השירים הראשונים, ו-' + cut + ' לא נכללו.') : null, title && fieldFor('שם הפלייליסט', title), acts, list]);
     acts.lastChild.focus({ preventScroll: true });
     function count() {
       if (mine !== run) return;
