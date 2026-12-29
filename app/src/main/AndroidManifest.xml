@@ -29,6 +29,13 @@
                 <!-- מסך הבית של אנדרואיד TV -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- "שיתוף" של צילום מסך מתוך הגלריה: קריאת שמות השירים של פלייליסט -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
 
         <receiver android:name=".UpdateReceiver" android:exported="false" />
