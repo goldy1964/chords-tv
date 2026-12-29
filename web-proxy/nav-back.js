@@ -159,6 +159,23 @@
   ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(function (type) {
     window.addEventListener(type, function () { if (guard && !closer()) stop(); }, { capture: true, passive: true });
   });
+  // חץ למעלה בשלט: tv.js בוחר את מה שנמצא בקו ישר למעלה. הכותרת והחץ "חזרה" עומדים בצד ימין, ולכן הוא דילג עליהם
+  // ישר לחיפוש. מי שיוצא מהדף למעלה עוצר קודם בכותרת, ורק בלחיצה הבאה ממשיך לבר העליון.
+  var head = null;
+  window.addEventListener('keydown', function (e) {
+    var a = document.activeElement, view = e.key === 'ArrowUp' && a.closest && a.closest('.pl-view,.song-page');
+    head = view && view.querySelector('.pl-head,.song-header');
+    if (head && head.contains(a)) head = null;
+    setTimeout(function () { head = null; }, 0);
+  }, true);
+  window.addEventListener('focusin', function (e) {
+    if (!head || !e.target.closest('.topbar,.menu-btn')) return;
+    var title = head.querySelector('.pl-title[tabindex="0"]') || head.querySelector('.icon-btn');
+    head = null;
+    if (!title) return;
+    e.stopImmediatePropagation();
+    title.focus({ preventScroll: true });
+  }, true);
   window.addEventListener('focusin', function (e) { // האתר וקוד השלט מעבירים את הסימון לתיבת החיפוש או לראש הדף
     var g = guard, t = e.target;
     if (!g || !g.pick || t === g.el || closer()) return;
