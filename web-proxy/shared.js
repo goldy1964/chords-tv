@@ -391,7 +391,7 @@
 
   document.head.appendChild(make('style', '', CSS));
   new MutationObserver(paint).observe(document.documentElement, { childList: true, subtree: true });
-  window.__chordsShared = { sync: sync, changed: changed, paint: paint };
+  window.__chordsShared = { sync: sync, changed: changed, paint: paint, everyone: everyone, preview: preview, choose: choose, modes: MODES };
   paint();
   sync();
 })();
