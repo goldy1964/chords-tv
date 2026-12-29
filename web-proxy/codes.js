@@ -1,4 +1,4 @@
-// קוד לסריקה (QR) לכל שיר ולכל פלייליסט, ואזור "פלייליסטים" בתפריט הצדדי.
+// קוד לסריקה (QR) לכל שיר ולכל פלייליסט, והתת-תפריט "הפלייליסטים שלי" בתפריט הצדדי.
 // הקודים עצמם מצוירים בשרת (api/codes.js). נשען על backing-track.js, sync.js, shared.js ו-import-list.js, שנטענים לפניו.
 //   #song=<מזהה> - סרקו קוד של שיר: בוחרים לאיזה פלייליסט להוסיף אותו
 //   #list=<מזהה> - סרקו קוד של פלייליסט משותף: רואים אותו ומצטרפים
@@ -16,8 +16,8 @@
     '.qr-acts{display:flex;flex-direction:column;gap:10px;margin:14px 0}.bt .qr-acts button{padding:13px 18px;border:1px solid var(--pill-border);border-radius:14px;background:var(--surface);font-weight:600;font-size:17px;overflow-wrap:anywhere}' +
     '.bt .qr-acts .qr-main{background:var(--pill-main);color:#141414;border-color:transparent}' +
     '.qr form{display:flex;gap:8px;margin:0 0 14px}.qr input{flex:1;min-width:0;box-sizing:border-box;padding:12px 14px;border:1px solid var(--pill-border);border-radius:14px;background:var(--surface);color:var(--text);font:17px system-ui,sans-serif}.bt .qr form button{padding:0 18px;border:1px solid var(--pill-border);border-radius:14px;background:var(--surface-2);font-weight:600}' +
-    '.menu-panel{overflow-y:auto}.menu-panel>*{flex-shrink:0}.menu-panel .mn-head{margin:10px 20px 2px;color:var(--accent,#ffb340);font:700 14px system-ui,sans-serif}' +
-    (tv ? '.menu-panel .menu-item{padding-block:5px}.menu-panel .sy-card{margin-bottom:4px}.menu-panel .mn-head{margin-top:4px}' : '') +
+    '.menu-panel{overflow-y:auto}.menu-panel>*{flex-shrink:0}.mn-sub{display:flex;flex-direction:column;gap:2px;margin-inline-start:22px;padding-inline-start:6px;border-inline-start:2px solid #ffb34080}.mn-sub[hidden]{display:none}.mn-arrow{margin-inline-start:auto;opacity:.7;transition:transform .15s}.mn-open[aria-expanded=true] .mn-arrow{transform:rotate(-90deg)}' +
+    (tv ? '.menu-panel .menu-item{padding-block:5px}.menu-panel .sy-card{margin-bottom:4px}' : '') +
     '@media(max-width:620px){.qr-pair{flex-direction:column;gap:16px;text-align:center}.qr-pair>div:last-child{width:100%}.qr h2{font-size:23px}.qr-pair h2{text-align:center}}@media print{.qr-song,.qr-list{display:none!important}}';
 
   function lists() {
@@ -222,32 +222,41 @@
     menu();
   }
 
-  // ---------- אזור "פלייליסטים" בתפריט הצדדי. הלב שבבר העליון נשאר קיצור דרך ----------
+  // ---------- "הפלייליסטים שלי" בתפריט הצדדי: לחיצה פותחת וסוגרת מתחתיה את כל מה שקשור לפלייליסטים ----------
+  // הלב שבבר העליון נשאר קיצור דרך.
   function menu() {
     var panel = document.querySelector('.menu-panel');
-    if (!panel || panel.querySelector('.mn-head')) return;
+    if (!panel || panel.querySelector('.mn-open')) return;
     var after = panel.querySelector('.menu-item'); // "חיפוש"
     if (!after) return;
     var I = window.__importList, rows = [
-      ['📋', 'הפלייליסטים שלי', 'יצירה, עריכה ונגינה', function () { document.querySelector('.my-songs').click(); }],
+      ['🎵', 'כל הרשימות שלי', 'פתיחה, יצירה ועריכה', function () { document.querySelector('.my-songs').click(); }],
       ['👥', 'פלייליסטים משותפים', 'מה שהנגנים בחרו לשתף', function () { if (S.signedIn()) window.__chordsShared.everyone(); else S.open(); }],
     ];
     if (I && !tv) rows.push(['⬇', 'ייבוא רשימת שירים', 'מ-YouTube או מ-Spotify', I.open]);
-    if (I) rows.push(['📱', tv ? 'ייבוא רשימה בסריקת קוד' : 'קבלת רשימה בסריקת קוד', tv ? 'מ-YouTube או מ-Spotify, דרך הטלפון' : 'מטלפון אחר, ישר לכאן', I.receive]);
-    var head = make('div', 'mn-head', 'פלייליסטים');
-    after.after(head);
-    after = head;
+    if (I) rows.push(['📱', tv ? 'ייבוא רשימה בסריקת קוד' : 'קבלת רשימה בסריקת קוד', tv ? 'מ-YouTube או מ-Spotify' : 'מטלפון אחר, ישר לכאן', I.receive]);
+    function item(icon, title, small, cls) {
+      var b = make('button', 'menu-item ' + cls), label = make('span', 'menu-text', title);
+      label.appendChild(make('small', '', small));
+      b.append(make('span', 'menu-icon', icon), label);
+      return b;
+    }
+    var top = item('📋', 'הפלייליסטים שלי', 'רשימות, שיתוף וייבוא', 'mn-open'), sub = make('div', 'mn-sub');
+    function fold(open) { sub.hidden = !open; top.setAttribute('aria-expanded', open); }
+    top.append(make('span', 'mn-arrow', '‹'));
+    top.addEventListener('click', function () { fold(sub.hidden); });
     rows.forEach(function (r) {
-      var b = make('button', 'menu-item mn-item'), label = make('span', 'menu-text', r[1]);
-      label.appendChild(make('small', '', r[2]));
-      b.append(make('span', 'menu-icon', r[0]), label);
+      var b = item(r[0], r[1], r[2], 'mn-item');
       b.addEventListener('click', function () {
         panel.querySelector('.menu-head button').click();
         r[3]();
       });
-      after.after(b);
-      after = b;
+      sub.append(b);
     });
+    fold(false);
+    after.after(top, sub);
+    // בכל פתיחה של התפריט מתחילים סגור, כדי שיישאר קצר
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.menu-btn')) fold(false); }, true);
   }
 
   document.head.appendChild(make('style', '', CSS));

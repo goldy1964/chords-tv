@@ -28,7 +28,7 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   // קריאת פלייליסט מ-Spotify, בשביל הייבוא (הקובץ spotify.js, חייב להיות לפני import-list.js)
   '<script src="/spotify.js" defer></script>' +
   '<script src="/import-list.js" defer></script>' +
-  // קוד לסריקה לכל שיר ולכל פלייליסט, ואזור הפלייליסטים בתפריט הצדדי (הקובץ codes.js, אחרי import-list.js ו-shared.js)
+  // קוד לסריקה לכל שיר ולכל פלייליסט, ותת-תפריט הפלייליסטים בתפריט הצדדי (הקובץ codes.js, אחרי import-list.js ו-shared.js)
   '<script src="/codes.js" defer></script>' +
   // קישור לשיר ב-Spotify בתיבת החיפוש, בלי התחברות (הקובץ spotify-song.js)
   '<script src="/spotify-song.js" defer></script>' +
