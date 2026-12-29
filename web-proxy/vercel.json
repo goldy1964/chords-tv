@@ -1,9 +1,12 @@
 {
+  "redirects": [
+    { "source": "/open-spotify/:id([A-Za-z0-9]{16,40})", "destination": "https://open.spotify.com/playlist/:id", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/", "destination": "/api/site?path=" },
     { "source": "/link", "destination": "/link.html" },
     { "source": "/spotify", "destination": "/spotify.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
-    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js|karaoke\\.js|sync\\.js|shared\\.js|settings\\.js|import-list\\.js|notes\\.js|screenshot\\.js|ocr/|song-settings\\.js|spotify|link|privacy).*)", "destination": "/api/site?path=:path" }
+    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js|karaoke\\.js|sync\\.js|shared\\.js|codes\\.js|settings\\.js|import-list\\.js|notes\\.js|screenshot\\.js|ocr/|song-settings\\.js|spotify|link|privacy).*)", "destination": "/api/site?path=:path" }
   ]
 }
