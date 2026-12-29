@@ -1,4 +1,4 @@
-// סידור הכפתורים בעמוד השיר - רק בטלוויזיה (Android TV). בטלפון ובדפדפן רגיל דבר לא משתנה.
+// סידור הכפתורים בעמוד השיר, בכל המכשירים (עד 29.12.2026 - רק בטלוויזיה). הצבעים והסימון של השלט - רק בטלוויזיה.
 //  * כמה טורים: כפתור העימוד עובר מהפס התחתון אל בין "טורים" ל"טרנספוז".
 //  * טור אחד: שורת הגלילה עוברת מהפס התחתון אל מעל שורת הטורים.
 // אין לנו את קוד המקור של האתר, לכן מחליפים קטעים מדויקים בקובץ הבנוי שלו.
@@ -30,14 +30,15 @@ const FRAMES =
   '.sticky-controls .pills{padding-inline:6px;margin-inline:-6px}' +
   '.sticky-controls .pills-tv{padding-bottom:5px}.sticky-controls .pills-view{padding-block:8px}';
 
-const CSS =
+const LAYOUT =
   '.pills-bottom.pills-tv{position:static;padding:6px 0 0;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}' +
   '.pills-bottom.pills-tv>:first-child{margin-inline-start:0}.pills-bottom.pills-tv>:last-child{margin-inline-end:0}' +
   '.sticky-controls.stuck .pills-tv{padding-top:10px;padding-inline-start:56px}' +
+  '.pills-view [aria-disabled=true]{opacity:.35}';
+const CSS =
   // השורות שנשארות בראש המסך תמיד גלויות: מעבר ביניהן בשלט לא מקפיץ את השיר
   '.sticky-controls.stuck *{scroll-margin:0}' +
   '.song-page .song-info a{scroll-margin-top:130px}' +
-  '.pills-view [aria-disabled=true]{opacity:.35}' +
   FRAMES;
 
 // הסימון של השלט עובר לבד לכפתור שמשמש בזמן הנגינה: "עמוד הבא" כשיש כמה טורים, "גלילה" בטור אחד.
@@ -76,6 +77,7 @@ function autoFocus() {
 }
 
 export const TV_HEAD =
+  `<style>${LAYOUT}</style>` +
   '<script>try{if(/\\| TV$/.test(window.ChordsTvApp.model())){window.__tvUI=true;' +
   'document.head.appendChild(document.createElement("style")).textContent=' + JSON.stringify(CSS) + ';(' + autoFocus + ')()}}catch(e){}</script>';
 
@@ -89,7 +91,7 @@ const BAR_HEIGHT = '?.offsetHeight||62';
 
 const once = (s, part) => s.split(part).length === 2;
 
-// מחזיר את הקוד עם הסידור לטלוויזיה. אם האתר המקורי השתנה והקטעים לא נמצאו - מחזיר אותו כמו שהוא.
+// מחזיר את הקוד עם הסידור החדש. אם האתר המקורי השתנה והקטעים לא נמצאו - מחזיר אותו כמו שהוא.
 export function patchTvLayout(js) {
   if (![BAR_START, AFTER_COLUMNS, VIEW_ROW, BAR_HEIGHT].every((p) => once(js, p))) return js;
   const start = js.indexOf(BAR_START);
@@ -103,10 +105,10 @@ export function patchTvLayout(js) {
   // לא יקפוץ לטרנספוז ולחיצה נוספת על OK לא תשנה את הסולם בטעות.
   const pager = bar.slice(from, to).replaceAll('disabled:', '"aria-disabled":');
   const scrollRow = (bar.slice(0, from) + bar.slice(to + 1))
-    .replace('(!E||Oe.of>1)&&', 'window.__tvUI&&!E&&')
+    .replace('(!E||Oe.of>1)&&', '!E&&')
     .replace('pills pills-bottom', 'pills pills-bottom pills-tv');
-  return (js.slice(0, start) + '!window.__tvUI&&' + bar + js.slice(end))
-    .replace(AFTER_COLUMNS, () => AFTER_COLUMNS + 'window.__tvUI&&' + pager + ',')
+  return (js.slice(0, start) + '!1' + js.slice(end))
+    .replace(AFTER_COLUMNS, () => AFTER_COLUMNS + pager + ',')
     .replace(VIEW_ROW, () => scrollRow + ',' + VIEW_ROW)
-    .replace(BAR_HEIGHT, '?.offsetHeight||(window.__tvUI?0:62)');
+    .replace(BAR_HEIGHT, '?.offsetHeight||0');
 }
