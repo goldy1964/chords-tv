@@ -27,8 +27,16 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * המסך היחיד של האפליקציה: "חלון דפדפן" שמציג את אתר האקורדים,
@@ -50,6 +58,13 @@ public class MainActivity extends Activity {
     // האתר מחכה לתמונות שהמשתמש בוחר (צילום מסך של פלייליסט, ב"ייבוא רשימת שירים")
     private static final int PICK_FILES = 7;
     private ValueCallback<Uri[]> picked;
+
+    // צילומים ששותפו אל האפליקציה (צילום מסך של פלייליסט). האתר מביא אותם מהכתובת SHARED + מזהה.
+    private static final String SHARED = "/__shared/";
+    private static final int MAX_SHARED = 20;
+    private final Map<String, Uri> shared = new ConcurrentHashMap<>();
+    private final List<String> sharedNew = new ArrayList<>(); // כאלה שהאתר עוד לא לקח
+    private int sharedCount = 0;
 
     /** "חלון הדפדפן" שלנו: תופס את כפתור "חזור" עוד לפני שהמקלדת על המסך בולעת אותו. */
     private class TvWebView extends WebView {
@@ -85,6 +100,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean canPickFiles() {
             return !isTv();
+        }
+
+        /** המזהים של הצילומים ששותפו ועוד לא נלקחו, כרשימת JSON. בגרסאות ישנות הפונקציה לא קיימת. */
+        @JavascriptInterface
+        public String takeShared() {
+            synchronized (sharedNew) {
+                String ids = new JSONArray(sharedNew).toString();
+                sharedNew.clear();
+                return ids;
+            }
         }
 
         /** פותח דף של האתר שלנו בדפדפן של הטלפון: Google לא מאפשרת התחברות מתוך אפליקציה. */
@@ -177,7 +202,8 @@ public class MainActivity extends Activity {
             ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
                 @Override
                 public WebResourceResponse shouldInterceptRequest(WebResourceRequest r) {
-                    return ProxyBypass.intercept(r);
+                    WebResourceResponse x = sharedImage(r);
+                    return x != null ? x : ProxyBypass.intercept(r);
                 }
             });
         }
@@ -211,7 +237,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                WebResourceResponse x = ProxyBypass.intercept(r);
+                WebResourceResponse x = sharedImage(r);
+                if (x == null) x = ProxyBypass.intercept(r);
                 return x != null ? x : super.shouldInterceptRequest(v, r);
             }
 
@@ -253,6 +280,10 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.requestFocus();
 
+        // פתיחה מרשימת האפליקציות האחרונות מביאה שוב את השיתוף הישן, ולכן מתעלמים ממנו
+        if (savedInstanceState == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            keepShared(getIntent());
+        }
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
         } else {
@@ -280,6 +311,63 @@ public class MainActivity extends Activity {
         }
         picked.onReceiveValue(files);
         picked = null;
+    }
+
+    /** שיתפו אלינו צילום כשהאפליקציה כבר פתוחה. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (keepShared(intent)) {
+            web.evaluateJavascript("window.__importShared && window.__importShared()", null);
+        }
+    }
+
+    private boolean keepShared(Intent intent) {
+        if (intent == null || isTv()) return false;
+        String action = intent.getAction();
+        ArrayList<Uri> files = new ArrayList<>();
+        try {
+            if (Intent.ACTION_SEND.equals(action)) {
+                Uri one = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (one != null) files.add(one);
+            } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+                ArrayList<Uri> many = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (many != null) files.addAll(many);
+            }
+        } catch (RuntimeException e) { // אפליקציה אחרת שלחה משהו שאינו קובץ
+            return false;
+        }
+        boolean any = false;
+        synchronized (sharedNew) {
+            for (Uri u : files) {
+                // רק קבצים שאפליקציה אחרת נתנה לנו, ולא נתיבים בתוך האחסון שלנו
+                if (u == null || !"content".equals(u.getScheme()) || sharedNew.size() >= MAX_SHARED) continue;
+                String id = String.valueOf(++sharedCount);
+                shared.put(id, u);
+                sharedNew.add(id);
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    /** האתר מבקש צילום ששותף: קוראים אותו מהמכשיר. כל צילום נמסר פעם אחת, ורק לאתר שלנו. */
+    private WebResourceResponse sharedImage(WebResourceRequest r) {
+        Uri u = r.getUrl();
+        String path = u.getPath();
+        if (path == null || !path.startsWith(SHARED) || !Uri.parse(SITE).getHost().equals(u.getHost())) return null;
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        Uri file = shared.remove(path.substring(SHARED.length()));
+        try {
+            String type = file == null ? null : getContentResolver().getType(file);
+            InputStream in = type == null || !type.startsWith("image/") ? null : getContentResolver().openInputStream(file);
+            if (in != null) return new WebResourceResponse(type, null, 200, "OK", headers, in);
+        } catch (Exception e) {
+            // הקובץ נמחק, או שההרשאה אליו פגה
+        }
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
     }
 
     private boolean isTv() {
