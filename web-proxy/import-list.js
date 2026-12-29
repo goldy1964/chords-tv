@@ -186,7 +186,7 @@
     '.il textarea{height:34vh;min-height:130px;resize:vertical}' +
     '.bt .il-spot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:0;border-radius:999px;background:#1ed760;color:#08150c;font-weight:700}.il-logo{display:block;width:102px;height:32px;margin:0 0 14px;background:currentColor;-webkit-mask:url(/spotify-logo.svg) center/contain no-repeat;mask:url(/spotify-logo.svg) center/contain no-repeat}.il-lists .il-text b{white-space:normal}.il-pair{display:flex;align-items:center;gap:22px;margin:0 0 14px}.il-qr{flex:none;box-sizing:border-box;width:216px;padding:12px;border-radius:14px;background:#fff;line-height:0}.il-code{display:block;margin:0 0 12px;font:700 38px ui-monospace,monospace;letter-spacing:6px;direction:ltr;text-align:right}@media(max-width:560px){.il-pair{flex-direction:column}.il-code{text-align:center}}.il a{display:block;margin:0 0 12px;color:inherit}.bt .il-out{padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il .il-acts .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il button:disabled{opacity:.45}' +
-    '.il-h{margin:0 0 10px;font-size:22px}.il-next{display:flex;flex-direction:column;gap:10px;margin:0 0 16px}.bt .il-next button{padding:14px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.bt .il-next .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il-warn{color:#ffb340}[data-theme=light] .il-warn{color:#a35200}' +
+    '.bt .il-big button{padding:20px 18px;font-size:19px}.bt .il-big button:not(.il-main){padding:12px;font-size:16px}.il-h{margin:0 0 10px;font-size:22px}.il-next{display:flex;flex-direction:column;gap:10px;margin:0 0 16px}.bt .il-next button{padding:14px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.bt .il-next .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il-warn{color:#ffb340}[data-theme=light] .il-warn{color:#a35200}' +
     '@media(max-width:560px){.il-tv{flex-direction:column;gap:16px}}.il-wide button{flex:1}.il-tv{display:flex;align-items:center;gap:30px;margin:0 0 18px}.il-tv .il-qr{width:250px;min-height:250px}.il-tv svg{width:100%;height:auto}.il-tv .il-steps{font-size:21px}.il-wait{color:#ffb340;font-weight:600}[data-theme=light] .il-wait{color:#a35200}' +
     '.il-steps{margin:0 0 14px;padding:0 26px 0 0;font-size:18px}.il-steps li{margin:0 0 9px;padding-inline-start:4px}.il-steps li::marker{font-weight:800}' +
     '.il-rows{display:flex;flex-direction:column;gap:7px;margin:0 0 16px;padding:0;list-style:none}' +
@@ -238,7 +238,7 @@
   function onTv(into) {
     var mine = ++run, box = make('div', 'il-tv'), qr = make('div', 'il-qr'), side = make('div'), steps = make('ol', 'il-steps');
     current = null;
-    ['סרוק את הקוד במצלמת הטלפון.', 'הדבק שם קישור לפלייליסט מ-YouTube או מ-Spotify.', into ? 'השירים יתווספו לפלייליסט הזה לבד.' : 'הפלייליסט ייפתח כאן לבד.'].forEach(function (t) { steps.append(make('li', '', t)); });
+    ['בטלפון: העתק קישור לפלייליסט מ-YouTube, או צלם את הרשימה ב-Spotify.', 'סרוק את הקוד במצלמת הטלפון.', 'לחץ שם "הדבק" או "בחר צילום". ' + (into ? 'השירים יתווספו לפלייליסט הזה.' : 'הרשימה תופיע כאן.')].forEach(function (t) { steps.append(make('li', '', t)); });
     var wait = make('p', 'il-wait', 'מכין קוד…'), acts = make('div', 'il-next');
     wait.setAttribute('role', 'status');
     var typing = into ? button('סגור', function () { close(); }) : button(tv ? '⌨️ הקלדת שמות שירים עם השלט' : 'ייבוא במכשיר הזה', function () { start('', ''); });
@@ -395,11 +395,13 @@
         return true;
       }
       if (note.hidden) return false;
-      note.textContent = song ? (song.length > 1 ? 'אפשר לחפש קישור אחד בכל פעם. נתחיל מהראשון. ' : 'זה קישור לשיר אחד. לחץ כאן, והאקורדים שלו יופיעו בחיפוש. ')
+      note.textContent = song && toTv ? 'זה קישור לשיר אחד. כאן צריך קישור לפלייליסט, או צילום של הרשימה.'
+        : song ? (song.length > 1 ? 'אפשר לחפש קישור אחד בכל פעם. נתחיל מהראשון. ' : 'זה קישור לשיר אחד. לחץ כאן, והאקורדים שלו יופיעו בחיפוש. ')
         : /spotify/i.test(all) ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".'
           : 'קישור לפלייליסט מ-Spotify. לחץ "מצא אקורדים", ונראה לך איך להביא את השירים.')
+        : /youtu\.?be/i.test(all) ? 'זה לא קישור לפלייליסט. ב-YouTube פתח את הפלייליסט עצמו, לחץ "שיתוף" ואז "העתקת קישור".'
         : 'כאן מדביקים שמות של שירים, ולא קישורים. שיר בכל שורה.';
-      if (song) note.append(button('מצא אקורדים לשיר הזה', function () {
+      if (song && !toTv) note.append(button('מצא אקורדים לשיר הזה', function () {
         close();
         var box = document.querySelector('form.search-pill input'); // משם ממשיך spotify-song.js
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, song[0]);
@@ -411,7 +413,7 @@
       if (spotify.ready && spotify.playlistId(area.value)) return fromSpotify(title.value.trim(), area.value);
       if (youtubeId(area.value)) return fromYouTube(title.value.trim(), area.value);
       if (aboutLink()) {
-        if (/spotify/i.test(title.value + area.value) && !note.querySelector('button')) return noLink(/https?:|spotify:/i.test(title.value) ? '' : title.value.trim(), title.value + '\n' + area.value);
+        if (/spotify/i.test(title.value + area.value) && !note.querySelector('button') && !/\/track\//i.test(area.value)) return noLink(/https?:|spotify:/i.test(title.value) ? '' : title.value.trim(), title.value + '\n' + area.value);
         if (note.querySelector('button')) note.querySelector('button').click(); // קישור לשיר אחד: עוברים ישר לתוצאות שלו
         return;
       }
@@ -424,11 +426,7 @@
       }
       search(title.value.trim() || 'רשימה מיובאת', songs, area.value, songs.length);
     }, 'il-main');
-    function field(text, input) {
-      var l = make('label', 'il-field', text);
-      l.append(input);
-      return l;
-    }
+    var field = fieldFor;
     // צילומי מסך של הפלייליסט: השמות נקראים במכשיר עצמו (screenshot.js) ונכנסים לתיבה, ושם אפשר לתקן אותם
     var mine = run, pick = make('input'), shot = button('📷 הוסף צילום מסך', function () {
       var app = window.ChordsTvApp;
@@ -477,6 +475,7 @@
           : bad ? 'לא הצלחתי לקרוא את הצילום. בדוק את החיבור לאינטרנט ונסה שוב.'
           : 'לא מצאתי שירים חדשים בצילום. צלם את מסך הפלייליסט ב-Spotify, כך שיראו את שמות השירים והזמרים.');
         area.scrollTop = area.scrollHeight;
+        if (toTv && added && !bad && !left) go.click(); // שמות שנקראו לא נכון מתקנים ברשימת התוצאות
       });
     }
     [title, area].forEach(function (x) { x.addEventListener('input', aboutLink); });
@@ -490,15 +489,39 @@
       acts.append(button('חזרה לקוד', function () { onTv(); }));
       return area.focus({ preventScroll: true });
     }
-    if (toTv) { // הגיעו מהקוד שבטלוויזיה: תיבה אחת לשני הקישורים, ומתחתיה הצילום
-      var ways = make('ul', 'il-steps'), yt = make('li'), sp = make('li');
-      yt.append(make('b', '', 'YouTube: '), 'הדבק את הקישור, והשירים ייקראו לבד.');
-      sp.append(make('b', '', 'Spotify: '), 'הדבק את הקישור, ונפתח לך את הפלייליסט כדי לצלם אותו.');
-      ways.append(yt, sp);
+    if (toTv) { // הגיעו מהקוד שבטלוויזיה: שתי לחיצות אפשריות, והתיבה נפתחת רק כשצריך אותה
+      var big = make('div', 'il-next il-big'), manual = make('div'), typed = field('שמות השירים, או קישור לפלייליסט', area);
+      var type = button('✏️ כתוב שמות של שירים', function () { box(); area.focus(); });
+      var box = function () { manual.hidden = false; type.hidden = true; };
       acts.classList.add('il-wide');
-      fill([make('p', 'il-wait', toName ? '📺 השירים יתווספו לפלייליסט: ' + toName : '📺 רשימה חדשה ' + toScreen), ways, field('הדבק כאן קישור לפלייליסט, או שמות שירים', area), note, acts, shot, pick,
-        toName ? null : field('שם לפלייליסט החדש (לא חובה)', title)]);
-      go.focus({ preventScroll: true });
+      manual.append(typed, acts);
+      manual.hidden = !text;
+      type.hidden = !!text;
+      shot.textContent = '📷 בחר צילום מהטלפון';
+      shot.className = 'il-main';
+      big.append(button('📋 הדבק את הקישור שהעתקתי', function () {
+        function byHand() {
+          box();
+          area.value = '';
+          area.focus();
+          say('לחץ לחיצה ארוכה בתיבה ובחר "הדבקה", ואז "מצא אקורדים".');
+        }
+        if (!navigator.clipboard || !navigator.clipboard.readText) return byHand();
+        navigator.clipboard.readText().then(function (t) {
+          if (mine !== run) return;
+          t = t.trim();
+          if (!t) return say('עוד לא העתקת קישור. ב-YouTube פתח את הפלייליסט, לחץ "שיתוף" ואז "העתקת קישור", וחזור לכאן.');
+          area.value = t;
+          if (/https?:\/\/|spotify:/i.test(t)) return go.click();
+          box(); // טקסט רגיל לא נשלח לחיפוש לבד: אולי הועתק משהו פרטי
+          say('זה לא קישור. אם אלה שמות של שירים, לחץ "מצא אקורדים".');
+        }, function () { if (mine === run) byHand(); });
+      }, 'il-main'), shot, type);
+      var h = make('h2', 'il-h il-name', '✓ הטלפון מחובר ' + toScreen);
+      h.setAttribute('role', 'status');
+      fill([h, make('p', 'il-got', toName ? 'מה להוסיף לפלייליסט "' + toName + '"?' : 'מה להוסיף?'), big, note, manual, pick,
+        make('p', 'il-dim', 'קישור מתאים לפלייליסט מ-YouTube. ל-Spotify בחר צילום של הרשימה, ואפשר לבחור כמה צילומים יחד.')]);
+      big.firstChild.focus({ preventScroll: true });
       if (photo) shot.click();
       return;
     }
@@ -528,20 +551,20 @@
       else window.open('https://open.spotify.com/playlist/' + id, '_blank', 'noopener');
     }, 'il-main'));
     var steps = canShare ? ['צלם את המסך, כך שיראו את שמות השירים והזמרים.', 'לחץ על "שיתוף" בצילום.', 'בחר "אקורדים". השירים ייכנסו לכאן לבד.']
-      : phone ? ['צלם את המסך, כך שיראו את שמות השירים והזמרים.', 'חזור לכאן.', 'לחץ "הוסף צילום מסך" ובחר את הצילום.']
+      : phone ? ['צלם את המסך, כך שיראו את שמות השירים והזמרים.', 'חזור לכאן.', 'לחץ "' + (toTv ? 'בחר צילום מהטלפון' : 'הוסף צילום מסך') + '" ובחר את הצילום.']
       : ['לחץ במקלדת ' + (mac ? 'Command + Control + Shift + 4' : 'Windows + Shift + S') + ', וסמן בעכבר את רשימת השירים.', 'חזור לכאן.', 'לחץ ' + (mac ? 'Command' : 'Ctrl') + ' + V. השירים ייכנסו לבד.'];
     var list = make('ol', 'il-steps');
     steps.forEach(function (t) { list.append(make('li', '', t)); });
-    var photo = button('📷 הוסף צילום מסך', function () { start(name, '', true); });
+    var photo = button(toTv ? '📷 בחר צילום מהטלפון' : '📷 הוסף צילום מסך', function () { start(name, '', true); });
     var names = button('✏️ כתוב את שמות השירים', function () {
-      start(name, '');
+      start(name, toTv ? ' ' : '');
       body.querySelector('textarea').focus();
     });
     var other = make('div', 'il-next');
     other.append(photo, names);
     var h = make('h2', 'il-h', 'עוד צעד אחד: צילום של הפלייליסט');
     h.setAttribute('role', 'status');
-    fill([h, make('p', '', 'Spotify לא מאפשרת לאפליקציות אחרות לקרוא את השירים מהקישור, ולכן עוד לא נוצר פלייליסט.'), acts.firstChild && acts, list,
+    fill([h, make('p', '', 'Spotify לא מאפשרת לאפליקציות אחרות לקרוא את השירים מהקישור, ולכן עוד לא נוצר פלייליסט.' + (toTv ? ' כבר יש לך צילום של הרשימה? לחץ "בחר צילום מהטלפון".' : '')), acts.firstChild && acts, list,
       make('p', 'il-dim', 'ברשימה ארוכה גלול וצלם שוב. כל הצילומים מתווספים לאותה רשימה.'), other]);
     (acts.firstChild || names).focus({ preventScroll: true });
   }
@@ -669,14 +692,22 @@
     }
   }
 
+  function fieldFor(text, input) {
+    var l = make('label', 'il-field', text);
+    l.append(input);
+    return l;
+  }
   function search(name, songs, text, total, source, site) {
     current = { get: function () { return { name: name, text: text }; } };
     var mine = ++run, cut = total - MAX, done = 0, at = 0;
     songs = songs.slice(0, MAX);
     var status = make('p'), list = make('ol', 'il-rows'), acts = make('div', 'il-acts');
     status.setAttribute('role', 'status');
-    var save = button('', function () { keep(name); }, 'il-main');
-    acts.append(save, button('חזרה לרשימה', function () { start(name, text); }));
+    var title = toTv && !toName && make('input'); // נשלח לטלוויזיה: השם נבחר כאן, אחרי שרואים את השירים
+    if (title) { title.value = name; title.setAttribute('aria-label', 'שם הפלייליסט'); }
+    var save = button('', function () { keep(title && title.value.trim() || name); }, 'il-main');
+    if (toTv) acts.className = 'il-next';
+    acts.append(save, button('חזרה לרשימה', function () { start(title ? title.value : name, text); }));
     rows = songs.map(function (want) {
       var row = { want: want, state: 'wait', hits: [], pick: null, el: make('li', 'il-row'), open: false };
       row.changed = count;
@@ -686,7 +717,7 @@
     });
     var from = source && make('a', 'il-dim', 'שמות השירים מ-' + (site || 'Spotify') + ': ' + name);
     if (from) { from.href = source; from.target = '_blank'; from.rel = 'noopener'; }
-    fill([status, from && !site && logo(), from, cut > 0 ? make('p', 'il-warn', 'הרשימה ארוכה: נלקחו ' + MAX + ' השירים הראשונים, ו-' + cut + ' לא נכללו.') : null, acts, list]);
+    fill([status, from && !site && logo(), from, cut > 0 ? make('p', 'il-warn', 'הרשימה ארוכה: נלקחו ' + MAX + ' השירים הראשונים, ו-' + cut + ' לא נכללו.') : null, title && fieldFor('שם הפלייליסט', title), acts, list]);
     acts.lastChild.focus({ preventScroll: true });
     function count() {
       if (mine !== run) return;
