@@ -106,6 +106,7 @@
   // ---------- מעבר בין מסכים ----------
   function changed() {
     var to = screenNow(), from = now;
+    windows();
     if (to === 'song') play = window.__playing ? { id: window.__playing.id, index: window.__playing.index } : null;
     if (to === 'results') hadResults = true;
     if (q('.home-hello')) hadResults = false;
@@ -150,6 +151,7 @@
       caught = true;
       return note(document.activeElement);
     }
+    if (!wasOpen && t.closest('button,[tabindex]')) opener = { el: t.closest('button,[tabindex]'), key: now };
     if (quiet || guard && closer()) return; // לחיצה בתוך הודעה שמעל הדף
     stop();
     unmark();
@@ -159,23 +161,65 @@
   ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(function (type) {
     window.addEventListener(type, function () { if (guard && !closer()) stop(); }, { capture: true, passive: true });
   });
-  // חץ למעלה בשלט: tv.js בוחר את מה שנמצא בקו ישר למעלה. הכותרת והחץ "חזרה" עומדים בצד ימין, ולכן הוא דילג עליהם
-  // ישר לחיפוש. מי שיוצא מהדף למעלה עוצר קודם בכותרת, ורק בלחיצה הבאה ממשיך לבר העליון.
-  var head = null;
+  // ---------- חצים למעלה ולמטה בשלט: שורה אחת בכל לחיצה ----------
+  // tv.js בוחר את מה שנמצא בקו ישר, ומדלג על שורה שלמה שעומדת בצד (למשל הכותרת והחץ "חזרה", בדרך מהשירים לחיפוש).
+  // כאן בודקים אם דילג, ואם כן - הסימון עובר לשורה הקרובה, לכפתור הכי קרוב בה.
+  var STOPS = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
+  var move = null;
+  function usable(el, r) {
+    if (el.closest('.menu-btn,.chord-tap,[inert],[aria-hidden="true"]') || r.width * r.height > innerWidth * innerHeight * 0.45) return false;
+    if (getComputedStyle(el).visibility === 'hidden') return false;
+    var x = (Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2, y = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
+    if (r.right < 2 || r.left > innerWidth - 2) return false;
+    if (r.bottom <= 0 || r.top >= innerHeight) return true; // מחוץ למסך: הדף ייגלל אליו
+    var hit = document.elementFromPoint(x, y);
+    return !!hit && el.contains(hit);
+  }
+  function skipped(m, target) {
+    var t = target.getBoundingClientRect(), near = null, best = null;
+    var list = all(STOPS).map(function (el) { return { el: el, r: el.getBoundingClientRect() }; }).filter(function (c) {
+      if (c.r.width < 2 || c.r.height < 2 || c.el.contains(m.el) || m.el.contains(c.el) || c.el.contains(target) || target.contains(c.el)) return false;
+      return (m.up ? c.r.bottom <= m.r.top + 4 && c.r.top >= t.bottom - 4 : c.r.top >= m.r.bottom - 4 && c.r.bottom <= t.top + 4) && usable(c.el, c.r);
+    });
+    list.forEach(function (c) { if (!near || (m.up ? c.r.bottom > near.bottom : c.r.top < near.top)) near = c.r; });
+    list.forEach(function (c) {
+      if (Math.min(c.r.bottom, near.bottom) - Math.max(c.r.top, near.top) < Math.min(c.r.height, near.height) / 2) return; // שורה אחרת
+      c.gap = Math.max(0, c.r.left - m.r.right, m.r.left - c.r.right) + Math.abs(c.r.left + c.r.width / 2 - m.r.left - m.r.width / 2) / 1000;
+      if (!best || c.gap < best.gap) best = c;
+    });
+    return best && best.el;
+  }
   window.addEventListener('keydown', function (e) {
-    var a = document.activeElement, view = e.key === 'ArrowUp' && a.closest && a.closest('.pl-view,.song-page');
-    head = view && view.querySelector('.pl-head,.song-header');
-    if (head && head.contains(a)) head = null;
-    setTimeout(function () { head = null; }, 0);
+    var el = document.activeElement;
+    move = (e.key === 'ArrowUp' || e.key === 'ArrowDown') && el && el !== document.body ? { el: el, r: el.getBoundingClientRect(), up: e.key === 'ArrowUp' } : null;
+    if (move) setTimeout(function () { move = null; }, 0);
   }, true);
   window.addEventListener('focusin', function (e) {
-    if (!head || !e.target.closest('.topbar,.menu-btn')) return;
-    var title = head.querySelector('.pl-title[tabindex="0"]') || head.querySelector('.icon-btn');
-    head = null;
-    if (!title) return;
+    var m = move, t = e.target, to;
+    move = null;
+    if (t.classList.contains('sheet')) to = all('button,input', t).filter(function (b) { return !b.disabled && b.textContent.trim() !== '✕'; })[0] || t.querySelector('button'); // מסגרת של חלון אינה כפתור
+    else if (m && t !== m.el) to = skipped(m, t);
+    if (!to) return;
     e.stopImmediatePropagation();
-    title.focus({ preventScroll: true });
+    to.focus({ preventScroll: true });
+    setTimeout(function () { if (document.activeElement === to) to.scrollIntoView({ block: 'nearest', behavior: 'instant' }); }, 0);
   }, true);
+
+  // חלון שנסגר: הסימון חוזר לכפתור שפתח אותו, אם שום דבר אחר לא קיבל אותו
+  var opener = null, wasOpen = false;
+  function windows() {
+    var open = !!q('.bt:not([hidden]),.sheet-backdrop,.menu-layer.open'), from = opener;
+    if (wasOpen && !open && from && remote()) {
+      if (from.key === now) [60, 320].forEach(function (ms) {
+        setTimeout(function () {
+          var a = document.activeElement;
+          if (guard || q('.bt:not([hidden]),.sheet-backdrop,.menu-layer.open') || !from.el.isConnected || !from.el.getClientRects().length) return;
+          if (!a || a === document.body || a.matches('.menu-btn')) from.el.focus({ preventScroll: true });
+        }, ms);
+      });
+    }
+    wasOpen = open;
+  }
   window.addEventListener('focusin', function (e) { // האתר וקוד השלט מעבירים את הסימון לתיבת החיפוש או לראש הדף
     var g = guard, t = e.target;
     if (!g || !g.pick || t === g.el || closer()) return;
@@ -228,8 +272,9 @@
   }
 
   var css = document.createElement('style');
-  css.textContent = 'html.tv-keys .pl-title{padding:5px 12px}@keyframes nb-last{0%,70%{box-shadow:0 0 0 3px #ffb340}100%{box-shadow:0 0 0 3px transparent}}.nb-last{border-radius:12px;animation:nb-last 4s ease-out forwards}';
+  // חלון לכל גובה המסך: כפתור שנגלל מחוץ לחלון נמוך יותר נחסם לשלט, וגם "חזור" לא מצא את ה-✕
+  css.textContent = 'html.tv-keys .pl-title{padding:5px 12px}html.tv-keys .sheet{max-height:100vh}@keyframes nb-last{0%,70%{box-shadow:0 0 0 3px #ffb340}100%{box-shadow:0 0 0 3px transparent}}.nb-last{border-radius:12px;animation:nb-last 4s ease-out forwards}';
   document.head.appendChild(css);
-  new MutationObserver(changed).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-id', 'hidden'] });
+  new MutationObserver(changed).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-id', 'hidden', 'class'] });
   changed();
 })();
