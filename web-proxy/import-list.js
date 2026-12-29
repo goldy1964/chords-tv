@@ -237,9 +237,33 @@
     else if (saved) document.querySelector('.my-songs').click(); // חזרנו מ-Spotify למסך הבית: מראים את הפלייליסט החדש
   }
 
+  // ---------- צילום ששותף מאפליקציה אחרת (אנדרואיד, מגרסה 1.0.3) ----------
+  // האפליקציה מחזיקה את הצילומים, והאתר מביא אותם ממנה. הם לא יוצאים מהמכשיר.
+  var current = null, left = 0;
+  function shared() {
+    var app = window.ChordsTvApp, ids = [];
+    try { ids = JSON.parse(app.takeShared()); } catch (e) { return; } // דפדפן רגיל, או גרסה ישנה
+    if (!ids.length) return;
+    Promise.all(ids.map(function (id) {
+      return fetch('/__shared/' + id, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.blob();
+      }).catch(function () { return new Blob(); }); // צילום שלא נפתח ייספר עם אלה שלא נקראו
+    })).then(function (files) {
+      var was = page && !page.hidden && current;
+      show();
+      if (!was || !was.form) { // כבר במסך הזה: מוסיפים לרשימה שבו, כדי שאפשר יהיה לשתף צילום אחרי צילום
+        var old = was ? was.get() : { name: '', text: '' };
+        start(old.name, old.text);
+      }
+      current.add(files);
+    });
+  }
+
   // photo: הגענו מלחיצה על "הוסף צילום מסך" במסך אחר, ולכן פותחים מיד את בחירת הצילום
   function start(name, text, photo) {
     run++;
+    left = 0;
     var title = make('input'), area = make('textarea'), note = make('p', 'il-warn');
     title.value = name;
     title.placeholder = 'למשל: הופעה ביום חמישי';
@@ -304,11 +328,21 @@
     pick.multiple = true;
     pick.hidden = true;
     pick.addEventListener('change', function () {
-      var files = Array.prototype.slice.call(pick.files), added = 0, bad = 0;
+      var files = Array.prototype.slice.call(pick.files);
       pick.value = ''; // כדי שאפשר יהיה לבחור שוב את אותו צילום
-      if (!files.length) return;
+      if (files.length) add(files);
+    });
+    // צילומים שהגיעו בזמן שהקודמים עוד נקראים מחכים לתורם
+    var queue = Promise.resolve();
+    function add(files) {
+      left++;
       shot.disabled = go.disabled = true;
-      files.reduce(function (p, f, i) {
+      queue = queue.then(function () { if (mine === run) return readAll(files); });
+    }
+    current = { form: true, add: add, get: function () { return { name: title.value, text: area.value }; } };
+    function readAll(files) {
+      var added = 0, bad = 0;
+      return files.reduce(function (p, f, i) {
         return p.then(function () {
           if (mine !== run) return;
           say(files.length > 1 ? 'קורא צילום ' + (i + 1) + ' מתוך ' + files.length + '…' : 'קורא את הצילום… בפעם הראשונה זה לוקח קצת יותר.');
@@ -325,13 +359,13 @@
         });
       }, Promise.resolve()).then(function () {
         if (mine !== run) return;
-        shot.disabled = go.disabled = false;
+        shot.disabled = go.disabled = --left > 0;
         say(added ? (added === 1 ? 'נוסף שיר אחד' : 'נוספו ' + added + ' שירים') + '. עבור על הרשימה ותקן שמות שנקראו לא נכון, ואז לחץ "מצא אקורדים".' + (bad ? ' ' + bad + ' מהצילומים לא נקראו.' : '')
           : bad ? 'לא הצלחתי לקרוא את הצילום. בדוק את החיבור לאינטרנט ונסה שוב.'
           : 'לא מצאתי שירים חדשים בצילום. צלם את מסך הפלייליסט ב-Spotify, כך שיראו את שמות השירים והזמרים.');
         area.scrollTop = area.scrollHeight;
       });
-    });
+    }
     [title, area].forEach(function (x) { x.addEventListener('input', aboutLink); });
     title.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
     acts.append(go);
@@ -354,6 +388,7 @@
   // לחצו "מצא אקורדים" עם קישור לפלייליסט: מסך נפרד, שאומר שלא נוצר כלום ומה כן אפשר לעשות
   function noLink(name) {
     run++;
+    current = { get: function () { return { name: name, text: '' }; } };
     var acts = make('div', 'il-next'), photo = tv ? null : button('📷 הוסף צילום מסך של הפלייליסט', function () { start(name, '', true); }, 'il-main');
     var names = button('✏️ כתוב את שמות השירים', function () {
       start(name, '');
@@ -484,6 +519,7 @@
   }
 
   function search(name, songs, text, total, source, site) {
+    current = { get: function () { return { name: name, text: text }; } };
     var mine = ++run, cut = total - MAX, done = 0, at = 0;
     songs = songs.slice(0, MAX);
     var status = make('p'), list = make('ol', 'il-rows'), acts = make('div', 'il-acts');
@@ -653,5 +689,7 @@
   addMenuItem();
   var waiting = spotify.ready && spotify.pending(); // חזרנו עכשיו מההתחברות ל-Spotify: ממשיכים מאותו מקום
   if (waiting) { show(); fromSpotify(waiting.name, waiting.link); }
+  window.__importShared = shared; // האפליקציה קוראת לזה כשמשתפים אליה בזמן שהיא פתוחה
+  shared();
   window.__importList = { fromVideo: fromVideo, youtubeId: youtubeId, parse: parse, look: look, plain: plain };
 })();
