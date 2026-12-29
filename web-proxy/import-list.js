@@ -179,8 +179,7 @@
   var make = window.ytParts.make, page, body, run = 0, rows = [], tv = false;
   try { tv = / TV$/.test(window.ChordsTvApp.model()); } catch (e) { /* דפדפן רגיל */ }
   var CSS =
-    '.pl-view>.il-open{display:block;width:100%;margin:0 0 14px;padding:11px 14px;border:1px dashed var(--pill-border);border-radius:10px;background:none;color:var(--text);font:600 15px system-ui,sans-serif;cursor:pointer}' +
-    '.il-elsewhere{margin:0 0 14px;color:var(--muted);font:15px/1.5 system-ui,sans-serif}' +
+    '.il-name{overflow-wrap:anywhere}.il-got{font-size:20px}.pl-view>.il-open,.pl-view>.il-add{display:block;width:100%;margin:0 0 14px;padding:11px 14px;border:1px dashed var(--pill-border);border-radius:10px;background:none;color:var(--text);font:600 15px system-ui,sans-serif;cursor:pointer}' +
     '.il{max-width:760px;margin:0 auto;font-size:16px;line-height:1.5}.il p{margin:0 0 12px}.il .il-dim{color:var(--muted);font-size:14px}' +
     '.il textarea,.il input{box-sizing:border-box;width:100%;margin:0 0 12px;padding:11px 13px;border:1px solid var(--pill-border);border-radius:12px;background:var(--surface);color:var(--text);font:16px/1.5 system-ui,sans-serif}' +
     '.bt .il-shot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.il-field{display:block;margin:0 0 4px;font-weight:600}.il-field textarea,.il-field input{margin-top:6px;font-weight:400}.bt .il-link{display:block;margin-top:10px;padding:9px 16px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
@@ -188,6 +187,7 @@
     '.bt .il-spot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:0;border-radius:999px;background:#1ed760;color:#08150c;font-weight:700}.il-logo{display:block;width:102px;height:32px;margin:0 0 14px;background:currentColor;-webkit-mask:url(/spotify-logo.svg) center/contain no-repeat;mask:url(/spotify-logo.svg) center/contain no-repeat}.il-lists .il-text b{white-space:normal}.il-pair{display:flex;align-items:center;gap:22px;margin:0 0 14px}.il-qr{flex:none;box-sizing:border-box;width:216px;padding:12px;border-radius:14px;background:#fff;line-height:0}.il-code{display:block;margin:0 0 12px;font:700 38px ui-monospace,monospace;letter-spacing:6px;direction:ltr;text-align:right}@media(max-width:560px){.il-pair{flex-direction:column}.il-code{text-align:center}}.il a{display:block;margin:0 0 12px;color:inherit}.bt .il-out{padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il .il-acts .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il button:disabled{opacity:.45}' +
     '.il-h{margin:0 0 10px;font-size:22px}.il-next{display:flex;flex-direction:column;gap:10px;margin:0 0 16px}.bt .il-next button{padding:14px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.bt .il-next .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il-warn{color:#ffb340}[data-theme=light] .il-warn{color:#a35200}' +
+    '.il-wide button{flex:1}.il-tv{display:flex;align-items:center;gap:30px;margin:0 0 18px}.il-tv .il-qr{width:250px;min-height:250px}.il-tv svg{width:100%;height:auto}.il-tv .il-steps{font-size:21px}.il-wait{color:#ffb340;font-weight:600}[data-theme=light] .il-wait{color:#a35200}' +
     '.il-steps{margin:0 0 14px;padding:0 26px 0 0;font-size:18px}.il-steps li{margin:0 0 9px;padding-inline-start:4px}.il-steps li::marker{font-weight:800}' +
     '.il-rows{display:flex;flex-direction:column;gap:7px;margin:0 0 16px;padding:0;list-style:none}' +
     '.il-row{border-radius:12px;background:var(--surface);overflow:hidden}' +
@@ -217,7 +217,111 @@
   }
   function open() {
     show();
-    start('', '');
+    if (tv) onTv(); else start('', '');
+  }
+
+  // ---------- הוספת רשימה לטלוויזיה, בסריקת קוד ----------
+  // בשלט קשה להדביק ולהקליד, ולכן הטלוויזיה מציגה קוד QR. הטלפון שסורק אותו פותח את מסך הייבוא,
+  // והפלייליסט המוכן עובר לטלוויזיה דרך api/tv-import.js. אף אחד מהם לא צריך להיות מחובר לחשבון.
+  var toName = null; // בטלפון: שם הפלייליסט בטלוויזיה שמוסיפים אליו, או '' לרשימה חדשה
+  var toTv = (/^#tv=([\w-]{43})$/.exec(location.hash) || [])[1] || ''; // בטלפון: הטלוויזיה שאליה שולחים
+  function ask(data) {
+    return fetch('/api/tv-import', {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-Chords': '1' }, body: JSON.stringify(data),
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    });
+  }
+  // into: הפלייליסט שמוסיפים אליו. בלעדיו נוצרת רשימה חדשה.
+  function onTv(into) {
+    var mine = ++run, box = make('div', 'il-tv'), qr = make('div', 'il-qr'), side = make('div'), steps = make('ol', 'il-steps');
+    current = null;
+    ['סרוק את הקוד במצלמת הטלפון.', 'הדבק שם קישור לפלייליסט מ-YouTube או מ-Spotify.', into ? 'השירים יתווספו לפלייליסט הזה לבד.' : 'הפלייליסט ייפתח כאן לבד.'].forEach(function (t) { steps.append(make('li', '', t)); });
+    var wait = make('p', 'il-wait', 'מכין קוד…'), acts = make('div', 'il-next');
+    wait.setAttribute('role', 'status');
+    var typing = into ? button('סגור', function () { close(); }) : button('⌨️ הקלדת שמות שירים עם השלט', function () { start('', ''); });
+    acts.append(typing);
+    var h = make('h2', 'il-h il-name', into ? '📃 ' + into.name : '➕ רשימה חדשה');
+    side.append(steps, make('p', 'il-dim', 'לא צריך להתחבר לשום חשבון.'), wait);
+    box.append(qr, side);
+    fill([h, box, acts]);
+    typing.focus({ preventScroll: true });
+    function again(text) {
+      qr.textContent = '';
+      wait.textContent = text;
+      var b = button('קוד חדש', function () { onTv(into); }, 'il-main');
+      acts.prepend(b);
+      b.focus({ preventScroll: true });
+    }
+    ask({ title: into ? into.name : '' }).then(function (p) {
+      if (mine !== run) return;
+      qr.innerHTML = p.qr; // ציור הקוד, מהשרת שלנו
+      wait.textContent = '⏳ מחכה לשירים מהטלפון…';
+      var end = Date.now() + p.seconds * 1000;
+      (function check() {
+        if (mine !== run) return;
+        if (Date.now() > end) return again('תוקף הקוד הסתיים.');
+        ask({ id: p.id, key: p.key }).catch(function () { return { lists: [] }; }).then(function (a) {
+          if (mine !== run) return;
+          if (!a.lists.length) return setTimeout(check, 3000);
+          if (into) return added(into.id, a.lists);
+          a.lists.slice(0, -1).forEach(store);
+          var last = a.lists[a.lists.length - 1];
+          arrived(last.name, songCount(last.songs.length), function () { finish(last); });
+        });
+      })();
+    }).catch(function () { if (mine === run) again('לא הצלחתי להכין קוד. בדוק את החיבור לאינטרנט.'); });
+  }
+  function songCount(n) { return n === 1 ? 'שיר אחד' : n + ' שירים'; }
+  // הטלוויזיה מראה רגע מה הגיע, ואז ממשיכה לבד
+  function arrived(name, text, go) {
+    var mine = ++run, h = make('h2', 'il-h il-name', '✓ ' + name);
+    h.setAttribute('role', 'status');
+    fill([h, make('p', 'il-got', text)]);
+    setTimeout(function () { if (mine === run) go(); }, 2500);
+  }
+  function added(id, lists) { // מוסיפים לסוף פלייליסט קיים, בלי שירים שכבר נמצאים בו
+    var all = [], n = 0, name = '';
+    try { all = JSON.parse(localStorage.getItem('playlists')) || []; } catch (e) { /* אין רשימות */ }
+    var next = all.map(function (p) {
+      if (p.id !== id) return p;
+      var songs = p.songs.slice();
+      lists.forEach(function (l) {
+        l.songs.forEach(function (s) {
+          if (!songs.some(function (x) { return x.url === s.url; })) { songs.push(s); n++; }
+        });
+      });
+      name = p.name;
+      return Object.assign({}, p, { songs: songs });
+    });
+    if (!name) return finish(lists[0]); // הפלייליסט נמחק בינתיים ממכשיר אחר: לא מאבדים את מה שנשלח
+    if (n) {
+      try { localStorage.setItem('playlists', JSON.stringify(next)); } catch (e) { return arrived(name, 'אין מספיק מקום במכשיר, והשירים לא נשמרו.', function () { close(); }); }
+      if (window.__setPlaylists) window.__setPlaylists(next);
+    }
+    arrived(name, n ? (n === 1 ? 'נוסף שיר אחד' : 'נוספו ' + n + ' שירים') : 'כל השירים האלה כבר נמצאים בפלייליסט.', function () { close(); });
+  }
+  // בטלפון: הפלייליסט מוכן, ושולחים אותו לטלוויזיה
+  function send(list) {
+    var mine = ++run, h = make('h2', 'il-h', 'שולח לטלוויזיה…'), text = make('p'), acts = make('div', 'il-next');
+    current = null;
+    h.setAttribute('role', 'status');
+    fill([h, text, acts]);
+    ask({ id: toTv, list: list }).then(function () {
+      if (mine !== run) return;
+      h.textContent = '✓ נשלח לטלוויזיה: ' + (toName || list.name);
+      text.textContent = songCount(list.songs.length) + '. הטלוויזיה תציג אותם תוך כמה שניות. אפשר לסגור את הדף הזה.';
+    }, function (e) {
+      if (mine !== run) return;
+      var gone = e.message === '404';
+      h.textContent = 'הפלייליסט לא הגיע לטלוויזיה';
+      text.textContent = gone ? 'תוקף הקוד הסתיים. אפשר לשמור את הפלייליסט כאן בטלפון, או לסרוק קוד חדש ולייבא שוב.' : 'בדוק את החיבור לאינטרנט ונסה שוב.';
+      if (!gone) acts.append(button('נסה שוב', function () { send(list); }, 'il-main'));
+      acts.append(button('שמור בטלפון', function () { finish(list); }, gone ? 'il-main' : ''));
+      acts.firstChild.focus({ preventScroll: true });
+    });
   }
   function show() {
     if (!page) {
@@ -232,9 +336,13 @@
   }
   function close(saved) {
     run++;
+    if (toTv) { // סוגרים: מכאן זה ייבוא רגיל, לטלפון עצמו
+      toTv = '';
+      history.replaceState(null, '', location.pathname);
+    }
     page.hidden = true;
     window.ytParts.setBehind(false);
-    var b = document.querySelector('.il-open') || !saved && document.querySelector('.menu-btn');
+    var b = document.querySelector('.il-open,.il-add') || !saved && document.querySelector('.menu-btn');
     if (b) b.focus({ preventScroll: true });
     else if (saved) document.querySelector('.my-songs').click(); // חזרנו מ-Spotify למסך הבית: מראים את הפלייליסט החדש
   }
@@ -376,6 +484,24 @@
     acts.append(go);
     var linked = spotify.ready && spotify.signedIn(); // רק מי שכבר חיבר חשבון רואה את האפשרויות של Spotify
     var green = linked && button('♫ הפלייליסטים שלי ב-Spotify', function () { fromSpotify(title.value.trim(), ''); }, 'il-spot');
+    if (tv) { // בשלט רק מקלידים שמות. קישורים וצילומים מוסיפים בסריקת הקוד.
+      fill([make('p', '', 'כתוב שיר בכל שורה: שם השיר, מקף, ושם הזמר. האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
+        field('שמות השירים', area), field('שם לפלייליסט החדש (לא חובה)', title), note, acts]);
+      acts.append(button('חזרה לקוד', function () { onTv(); }));
+      return area.focus({ preventScroll: true });
+    }
+    if (toTv) { // הגיעו מהקוד שבטלוויזיה: תיבה אחת לשני הקישורים, ומתחתיה הצילום
+      var ways = make('ul', 'il-steps'), yt = make('li'), sp = make('li');
+      yt.append(make('b', '', 'YouTube: '), 'הדבק את הקישור, והשירים ייקראו לבד.');
+      sp.append(make('b', '', 'Spotify: '), 'הדבק את הקישור, ונפתח לך את הפלייליסט כדי לצלם אותו.');
+      ways.append(yt, sp);
+      acts.classList.add('il-wide');
+      fill([make('p', 'il-wait', toName ? '📺 השירים יתווספו בטלוויזיה לפלייליסט: ' + toName : '📺 רשימה חדשה לטלוויזיה'), ways, field('הדבק כאן קישור לפלייליסט, או שמות שירים', area), note, acts, shot, pick,
+        toName ? null : field('שם לפלייליסט החדש (לא חובה)', title)]);
+      go.focus({ preventScroll: true });
+      if (photo) shot.click();
+      return;
+    }
     fill([
       green,
       make('p', '', (green ? 'הדבק קישור לפלייליסט מ-Spotify, הוסף צילום מסך או כתוב שמות של שירים.' : 'צלם את הפלייליסט ב-Spotify והוסף כאן את הצילום, או כתוב שמות של שירים, שיר בכל שורה: שם השיר, מקף, ושם הזמר.') + ' האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
@@ -568,7 +694,7 @@
       var check = rows.filter(function (r) { return r.state === 'check'; }).length, none = rows.filter(function (r) { return r.state === 'none'; }).length;
       status.textContent = busy ? 'מוצא אקורדים… ' + done + ' מתוך ' + rows.length + '. אפשר להמשיך לגלול בינתיים.'
         : 'סיימתי. נמצאו אקורדים ל-' + ready + ' מתוך ' + rows.length + '.' + (check ? ' ' + check + ' מסומנים ב-? וכדאי לבדוק אותם.' : '') + (none ? ' השירים עם ✗ לא ייכנסו לפלייליסט.' : '');
-      save.textContent = busy ? 'שמירה (עוד רגע…)' : 'צור פלייליסט עם ' + (ready === 1 ? 'שיר אחד' : ready + ' שירים');
+      save.textContent = busy ? 'שמירה (עוד רגע…)' : (toTv ? 'שלח לטלוויזיה: ' : 'צור פלייליסט עם ') + songCount(ready);
       save.disabled = busy || !ready;
       if (!save.disabled && document.activeElement === acts.lastChild) save.focus({ preventScroll: true }); // בשלט: ישר אל השמירה
     }
@@ -660,18 +786,27 @@
       seen[r.pick.url] = true;
       songs.push({ url: r.pick.url, title: r.pick.title, artist: r.pick.artist });
     });
-    var lists = [];
-    try { lists = JSON.parse(localStorage.getItem('playlists')) || []; } catch (e) { /* אין עדיין רשימות */ }
     var id = '';
     while (id.length < 8) id += Math.random().toString(36).slice(2, 10 - id.length);
-    lists = lists.concat({ id: id, name: name, songs: songs, addedAt: Date.now() });
+    var list = { id: id, name: name, songs: songs };
+    if (toTv) send(list); else finish(list);
+  }
+  function store(list) {
+    var lists = [];
+    try { lists = JSON.parse(localStorage.getItem('playlists')) || []; } catch (e) { /* אין עדיין רשימות */ }
+    lists = lists.concat({ id: list.id, name: list.name, songs: list.songs, addedAt: Date.now() });
     try {
       localStorage.setItem('playlists', JSON.stringify(lists)); // מכאן גם הסנכרון יודע שיש פלייליסט חדש
     } catch (e) {
       body.firstChild.textContent = 'אין מספיק מקום במכשיר, והפלייליסט לא נשמר.';
-      return;
+      return false;
     }
     if (window.__setPlaylists) window.__setPlaylists(lists); else location.reload();
+    return true;
+  }
+  function finish(list) {
+    if (!store(list)) return;
+    var name = list.name;
     close(true);
     setTimeout(function () { // פותחים את הפלייליסט החדש. הוא הראשון ברשימה, גם אם יש עוד אחד באותו שם.
       var card = Array.prototype.filter.call(document.querySelectorAll('.pl-view .pl-card'), function (c) {
@@ -687,12 +822,23 @@
 
   // ---------- הכפתור במסך הפלייליסטים ----------
   function addButton() {
-    var form = document.querySelector('.pl-view>.pl-new'), old = document.querySelector('.il-open,.il-elsewhere');
+    var form = document.querySelector('.pl-view>.pl-new'), old = document.querySelector('.il-open');
     if (!form && old) old.remove(); // נפתח פלייליסט אחד: הכפתור שייך רק למסך הרשימות
     if (!form || old) return;
-    // בטלוויזיה לא מייבאים: להדביק, לצלם ולערוך בשלט לא נוח. הרשימות מגיעות אליה בסנכרון.
-    form.after(tv ? make('p', 'il-elsewhere', 'מייבאים רשימה בטלפון או במחשב, והיא מופיעה כאן לבד, באותו חשבון Google.')
-      : button('⬇ ייבוא רשימת שירים', open, 'il-open'));
+    form.after(button('⬇ ייבוא רשימת שירים', open, 'il-open'));
+  }
+  // בטלוויזיה, בתוך פלייליסט שמותר לערוך: הוספת שירים אליו מהטלפון
+  function addMore() {
+    var view = tv && document.querySelector('.pl-view[data-id]'), head = view && view.querySelector('.pl-head'), old = document.querySelector('.il-add');
+    var ok = head && !view.classList.contains('sh-lock');
+    if (old && (!ok || old.parentNode !== view)) { old.remove(); old = null; }
+    if (!ok || old) return;
+    head.after(button('📱 הוסף שירים מהטלפון', function () {
+      var id = view.dataset.id, p = (JSON.parse(localStorage.getItem('playlists')) || []).filter(function (x) { return x.id === id; })[0];
+      if (!p) return;
+      show();
+      onTv(p);
+    }, 'il-add'));
   }
   // "חיבור ל-Spotify" בתפריט הצדדי: ישר אל הפלייליסטים, או אל ההתחברות
   function addMenuItem() {
@@ -711,12 +857,20 @@
     items[items.length - 1].after(b);
   }
   document.head.appendChild(make('style', '', CSS));
-  new MutationObserver(function () { addButton(); addMenuItem(); }).observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(function () { addButton(); addMore(); addMenuItem(); }).observe(document.documentElement, { childList: true, subtree: true });
   addButton();
   addMenuItem();
   var waiting = spotify.ready && spotify.pending(); // חזרנו עכשיו מההתחברות ל-Spotify: ממשיכים מאותו מקום
   if (waiting) { show(); fromSpotify(waiting.name, waiting.link); }
   window.__importShared = shared; // האפליקציה קוראת לזה כשמשתפים אליה בזמן שהיא פתוחה
   shared();
+  if (toTv && !tv) { // סרקו את הקוד שבטלוויזיה
+    show();
+    fill([make('p', '', 'מתחבר לטלוויזיה…')]);
+    ask({ id: toTv, hello: true }).then(function (a) { toName = a.title; start('', ''); }, function (e) {
+      if (e.message !== '404') return start('', ''); // אין קליטה לרגע: אפשר להתחיל, ולשלוח בסוף
+      fill([make('h2', 'il-h', 'תוקף הקוד הסתיים'), make('p', '', 'סגור בטלוויזיה את מסך הקוד, פתח אותו שוב, וסרוק את הקוד החדש.')]);
+    });
+  }
   window.__importList = { fromVideo: fromVideo, youtubeId: youtubeId, parse: parse, look: look, plain: plain };
 })();
