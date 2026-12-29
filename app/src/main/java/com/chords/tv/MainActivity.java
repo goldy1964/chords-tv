@@ -65,6 +65,8 @@ public class MainActivity extends Activity {
     private final Map<String, Uri> shared = new ConcurrentHashMap<>();
     private final List<String> sharedNew = new ArrayList<>(); // כאלה שהאתר עוד לא לקח
     private int sharedCount = 0;
+    private static final int MAX_SHARED_TEXT = 4000;
+    private String sharedText = ""; // קישור ששותף (פלייליסט מ-YouTube) והאתר עוד לא לקח. נעול עם sharedNew.
 
     /** "חלון הדפדפן" שלנו: תופס את כפתור "חזור" עוד לפני שהמקלדת על המסך בולעת אותו. */
     private class TvWebView extends WebView {
@@ -109,6 +111,16 @@ public class MainActivity extends Activity {
                 String ids = new JSONArray(sharedNew).toString();
                 sharedNew.clear();
                 return ids;
+            }
+        }
+
+        /** הקישור ששותף אל האפליקציה ועוד לא נלקח, או "". בגרסאות ישנות הפונקציה לא קיימת. */
+        @JavascriptInterface
+        public String takeSharedText() {
+            synchronized (sharedNew) {
+                String text = sharedText;
+                sharedText = "";
+                return text;
             }
         }
 
@@ -313,7 +325,7 @@ public class MainActivity extends Activity {
         picked = null;
     }
 
-    /** שיתפו אלינו צילום כשהאפליקציה כבר פתוחה. */
+    /** שיתפו אלינו צילום או קישור כשהאפליקציה כבר פתוחה. */
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -328,6 +340,14 @@ public class MainActivity extends Activity {
         String action = intent.getAction();
         ArrayList<Uri> files = new ArrayList<>();
         try {
+            if (Intent.ACTION_SEND.equals(action) && !intent.hasExtra(Intent.EXTRA_STREAM)) {
+                CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+                if (text == null || text.length() == 0 || text.length() > MAX_SHARED_TEXT) return false;
+                synchronized (sharedNew) {
+                    sharedText = text.toString();
+                }
+                return true;
+            }
             if (Intent.ACTION_SEND.equals(action)) {
                 Uri one = intent.getParcelableExtra(Intent.EXTRA_STREAM);
                 if (one != null) files.add(one);
