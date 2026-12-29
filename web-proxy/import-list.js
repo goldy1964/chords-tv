@@ -187,6 +187,7 @@
     '.bt .il-spot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:0;border-radius:999px;background:#1ed760;color:#08150c;font-weight:700}.il-logo{display:block;width:102px;height:32px;margin:0 0 14px;background:currentColor;-webkit-mask:url(/spotify-logo.svg) center/contain no-repeat;mask:url(/spotify-logo.svg) center/contain no-repeat}.il-lists .il-text b{white-space:normal}.il-pair{display:flex;align-items:center;gap:22px;margin:0 0 14px}.il-qr{flex:none;box-sizing:border-box;width:216px;padding:12px;border-radius:14px;background:#fff;line-height:0}.il-code{display:block;margin:0 0 12px;font:700 38px ui-monospace,monospace;letter-spacing:6px;direction:ltr;text-align:right}@media(max-width:560px){.il-pair{flex-direction:column}.il-code{text-align:center}}.il a{display:block;margin:0 0 12px;color:inherit}.bt .il-out{padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il .il-acts .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il button:disabled{opacity:.45}' +
     '.il-h{margin:0 0 10px;font-size:22px}.il-next{display:flex;flex-direction:column;gap:10px;margin:0 0 16px}.bt .il-next button{padding:14px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.bt .il-next .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il-warn{color:#ffb340}[data-theme=light] .il-warn{color:#a35200}' +
+    '.il-steps{margin:0 0 14px;padding:0 26px 0 0;font-size:18px}.il-steps li{margin:0 0 9px;padding-inline-start:4px}.il-steps li::marker{font-weight:800}' +
     '.il-rows{display:flex;flex-direction:column;gap:7px;margin:0 0 16px;padding:0;list-style:none}' +
     '.il-row{border-radius:12px;background:var(--surface);overflow:hidden}' +
     '.bt .il-top{display:flex;align-items:center;gap:11px;width:100%;padding:10px 13px;border:0;background:none;text-align:start}' +
@@ -250,14 +251,17 @@
         return r.blob();
       }).catch(function () { return new Blob(); }); // צילום שלא נפתח ייספר עם אלה שלא נקראו
     })).then(function (files) {
-      var was = page && !page.hidden && current;
-      show();
-      if (!was || !was.form) { // כבר במסך הזה: מוסיפים לרשימה שבו, כדי שאפשר יהיה לשתף צילום אחרי צילום
-        var old = was ? was.get() : { name: '', text: '' };
-        start(old.name, old.text);
-      }
-      current.add(files);
+      addShots(files);
     });
+  }
+  function addShots(files) {
+    var was = page && !page.hidden && current;
+    show();
+    if (!was || !was.form) { // כבר במסך הזה: מוסיפים לרשימה שבו, כדי שאפשר יהיה לשתף צילום אחרי צילום
+      var old = was ? was.get() : { name: '', text: '' };
+      start(old.name, old.text);
+    }
+    current.add(files);
   }
 
   // photo: הגענו מלחיצה על "הוסף צילום מסך" במסך אחר, ולכן פותחים מיד את בחירת הצילום
@@ -284,7 +288,7 @@
       if (note.hidden) return false;
       note.textContent = song ? (song.length > 1 ? 'אפשר לחפש קישור אחד בכל פעם. נתחיל מהראשון. ' : 'זה קישור לשיר אחד. לחץ כאן, והאקורדים שלו יופיעו בחיפוש. ')
         : /spotify/i.test(all) ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".'
-          : 'מקישור כזה אי אפשר ליצור פלייליסט. לחץ "מצא אקורדים" כדי לראות מה כן אפשר.')
+          : 'קישור לפלייליסט מ-Spotify. לחץ "מצא אקורדים", ונראה לך איך להביא את השירים.')
         : 'כאן מדביקים שמות של שירים, ולא קישורים. שיר בכל שורה.';
       if (song) note.append(button('מצא אקורדים לשיר הזה', function () {
         close();
@@ -298,7 +302,7 @@
       if (spotify.ready && spotify.playlistId(area.value)) return fromSpotify(title.value.trim(), area.value);
       if (youtubeId(area.value)) return fromYouTube(title.value.trim(), area.value);
       if (aboutLink()) {
-        if (/spotify/i.test(title.value + area.value) && !note.querySelector('button')) return noLink(/https?:|spotify:/i.test(title.value) ? '' : title.value.trim());
+        if (/spotify/i.test(title.value + area.value) && !note.querySelector('button')) return noLink(/https?:|spotify:/i.test(title.value) ? '' : title.value.trim(), title.value + '\n' + area.value);
         if (note.querySelector('button')) note.querySelector('button').click(); // קישור לשיר אחד: עוברים ישר לתוצאות שלו
         return;
       }
@@ -385,23 +389,46 @@
     if (photo) shot.click();
   }
 
-  // לחצו "מצא אקורדים" עם קישור לפלייליסט: מסך נפרד, שאומר שלא נוצר כלום ומה כן אפשר לעשות
-  function noLink(name) {
+  // לחצו "מצא אקורדים" עם קישור לפלייליסט ב-Spotify. אסור לנו לקרוא ממנו את השירים, ולכן פותחים אותו
+  // ב-Spotify ומסבירים איך מביאים אותם בצילום מסך. ההסבר תלוי במכשיר.
+  function noLink(name, link) {
     run++;
     current = { get: function () { return { name: name, text: '' }; } };
-    var acts = make('div', 'il-next'), photo = tv ? null : button('📷 הוסף צילום מסך של הפלייליסט', function () { start(name, '', true); }, 'il-main');
+    var app = window.ChordsTvApp, id = spotify.playlistId && spotify.playlistId(link || ''), acts = make('div', 'il-next');
+    var canShare = !!(app && app.takeShared), phone = !!app || matchMedia('(pointer: coarse)').matches, mac = /^Mac/.test(navigator.platform);
+    if (id && !tv) acts.append(button('פתח את הפלייליסט ב-Spotify', function () {
+      // האפליקציה פותחת בדפדפן רק כתובות של האתר שלנו, והאתר מעביר ל-Spotify (vercel.json)
+      if (app && app.openBrowser) app.openBrowser(location.origin + '/open-spotify/' + id);
+      else window.open('https://open.spotify.com/playlist/' + id, '_blank', 'noopener');
+    }, 'il-main'));
+    var steps = tv ? ['פתח את אפליקציית האקורדים בטלפון.', 'היכנס שם ל"ייבוא רשימת שירים", והדבק את אותו קישור.', 'אם הטלפון והטלוויזיה מחוברים לאותו חשבון, הפלייליסט יופיע גם כאן.']
+      : canShare ? ['צלם את המסך, כך שיראו את שמות השירים והזמרים.', 'לחץ על "שיתוף" בצילום.', 'בחר "אקורדים". השירים ייכנסו לכאן לבד.']
+      : phone ? ['צלם את המסך, כך שיראו את שמות השירים והזמרים.', 'חזור לכאן.', 'לחץ "הוסף צילום מסך" ובחר את הצילום.']
+      : ['לחץ במקלדת ' + (mac ? 'Command + Control + Shift + 4' : 'Windows + Shift + S') + ', וסמן בעכבר את רשימת השירים.', 'חזור לכאן.', 'לחץ ' + (mac ? 'Command' : 'Ctrl') + ' + V. השירים ייכנסו לבד.'];
+    var list = make('ol', 'il-steps');
+    steps.forEach(function (t) { list.append(make('li', '', t)); });
+    var photo = tv ? null : button('📷 הוסף צילום מסך', function () { start(name, '', true); });
     var names = button('✏️ כתוב את שמות השירים', function () {
       start(name, '');
       body.querySelector('textarea').focus();
     });
-    if (photo) acts.append(photo);
-    acts.append(names);
-    var h = make('h2', 'il-h', 'עדיין לא נוצר פלייליסט');
+    var other = make('div', 'il-next');
+    if (photo) other.append(photo);
+    other.append(names);
+    var h = make('h2', 'il-h', tv ? 'את הפלייליסט הזה מייבאים בטלפון' : 'עוד צעד אחד: צילום של הפלייליסט');
     h.setAttribute('role', 'status');
-    fill([h, make('p', '', 'הדבקת קישור לפלייליסט, ו-Spotify לא מאפשרת לאפליקציה לקרוא ממנו את השירים. כך כן אפשר:'), acts,
-      photo ? make('p', 'il-dim', 'צילום מסך: פתח את הפלייליסט ב-Spotify, צלם את המסך כך שיראו את שמות השירים והזמרים, וחזור לכאן. ברשימה ארוכה גלול וצלם שוב, ובחר את כל הצילומים יחד.') : make('p', 'il-dim', 'בטלפון ובמחשב אפשר גם להוסיף צילום מסך של הפלייליסט, במקום לכתוב.')]);
-    (photo || names).focus({ preventScroll: true });
+    fill([h, make('p', '', 'Spotify לא מאפשרת לאפליקציות אחרות לקרוא את השירים מהקישור, ולכן עוד לא נוצר פלייליסט.'), acts.firstChild && acts, list,
+      tv ? null : make('p', 'il-dim', 'ברשימה ארוכה גלול וצלם שוב. כל הצילומים מתווספים לאותה רשימה.'), other]);
+    (acts.firstChild || names).focus({ preventScroll: true });
   }
+  // במחשב: צילום שהועתק (Windows + Shift + S) נכנס בהדבקה
+  document.addEventListener('paste', function (e) {
+    if (!page || page.hidden || !current) return;
+    var files = Array.prototype.filter.call(e.clipboardData && e.clipboardData.files || [], function (f) { return /^image\//.test(f.type); });
+    if (!files.length) return;
+    e.preventDefault();
+    addShots(files);
+  });
 
   // ---------- קישור לפלייליסט של YouTube ----------
   function youtubeId(text) {

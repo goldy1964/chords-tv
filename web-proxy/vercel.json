@@ -1,4 +1,7 @@
 {
+  "redirects": [
+    { "source": "/open-spotify/:id([A-Za-z0-9]{16,40})", "destination": "https://open.spotify.com/playlist/:id", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/", "destination": "/api/site?path=" },
     { "source": "/link", "destination": "/link.html" },
