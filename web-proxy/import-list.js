@@ -517,6 +517,7 @@
         area.value = '';
         area.placeholder = 'לחיצה ארוכה כאן, ואז "הדבקה"';
         area.className = 'il-paste';
+        area.dir = 'rtl';
         typed.firstChild.data = 'הדבק כאן את הקישור';
         say('הדפדפן לא מסר לי את מה שהעתקת. לחץ לחיצה ארוכה בתיבה ובחר "הדבקה". השירים יימצאו לבד.');
         var more = make('div', 'il-next');
