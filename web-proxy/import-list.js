@@ -237,9 +237,33 @@
     else if (saved) document.querySelector('.my-songs').click(); // חזרנו מ-Spotify למסך הבית: מראים את הפלייליסט החדש
   }
 
+  // ---------- צילום ששותף מאפליקציה אחרת (אנדרואיד, מגרסה 1.0.3) ----------
+  // האפליקציה מחזיקה את הצילומים, והאתר מביא אותם ממנה. הם לא יוצאים מהמכשיר.
+  var current = null, left = 0;
+  function shared() {
+    var app = window.ChordsTvApp, ids = [];
+    try { ids = JSON.parse(app.takeShared()); } catch (e) { return; } // דפדפן רגיל, או גרסה ישנה
+    if (!ids.length) return;
+    Promise.all(ids.map(function (id) {
+      return fetch('/__shared/' + id, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.blob();
+      }).catch(function () { return new Blob(); }); // צילום שלא נפתח ייספר עם אלה שלא נקראו
+    })).then(function (files) {
+      var was = page && !page.hidden && current;
+      show();
+      if (!was || !was.form) { // כבר במסך הזה: מוסיפים לרשימה שבו, כדי שאפשר יהיה לשתף צילום אחרי צילום
+        var old = was ? was.get() : { name: '', text: '' };
+        start(old.name, old.text);
+      }
+      current.add(files);
+    });
+  }
+
   // photo: הגענו מלחיצה על "הוסף צילום מסך" במסך אחר, ולכן פותחים מיד את בחירת הצילום
   function start(name, text, photo) {
     run++;
+    left = 0;
     var title = make('input'), area = make('textarea'), note = make('p', 'il-warn');
     title.value = name;
     title.placeholder = 'למשל: הופעה ביום חמישי';
@@ -250,14 +274,19 @@
     note.hidden = true;
     // קישור שהודבק באחד השדות: מסבירים מיד מה לעשות איתו. מחזיר true אם היה קישור.
     function aboutLink() {
-      var all = title.value + '\n' + area.value, song = /https:\/\/open\.spotify\.com\/(?:[\w-]+\/)?track\/\S+/i.exec(all);
+      var all = title.value + '\n' + area.value, song = all.match(/https:\/\/open\.spotify\.com\/(?:[\w-]+\/)?track\/\S+/gi);
       note.hidden = !/https?:\/\/|spotify:/i.test(title.value) && !(/https?:\/\/|spotify:/i.test(area.value) && !parse(area.value).length);
+      if (youtubeId(area.value)) {
+        note.hidden = false;
+        note.textContent = 'קישור לפלייליסט מ-YouTube. לחץ "מצא אקורדים".';
+        return true;
+      }
       if (note.hidden) return false;
-      note.textContent = song ? 'זה קישור לשיר אחד, ומחפשים אותו בתיבת החיפוש. '
+      note.textContent = song ? (song.length > 1 ? 'אפשר לחפש קישור אחד בכל פעם. נתחיל מהראשון. ' : 'זה קישור לשיר אחד. לחץ כאן, והאקורדים שלו יופיעו בחיפוש. ')
         : /spotify/i.test(all) ? (spotify.ready ? 'זה לא קישור לפלייליסט. ב-Spotify פתח את הפלייליסט, ובחר "שיתוף" ואז "העתקת קישור".'
           : 'מקישור כזה אי אפשר ליצור פלייליסט. לחץ "מצא אקורדים" כדי לראות מה כן אפשר.')
         : 'כאן מדביקים שמות של שירים, ולא קישורים. שיר בכל שורה.';
-      if (song) note.append(button('חפש את השיר הזה', function () {
+      if (song) note.append(button('מצא אקורדים לשיר הזה', function () {
         close();
         var box = document.querySelector('form.search-pill input'); // משם ממשיך spotify-song.js
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, song[0]);
@@ -267,8 +296,10 @@
     }
     var acts = make('div', 'il-acts'), go = button('מצא אקורדים', function () {
       if (spotify.ready && spotify.playlistId(area.value)) return fromSpotify(title.value.trim(), area.value);
+      if (youtubeId(area.value)) return fromYouTube(title.value.trim(), area.value);
       if (aboutLink()) {
-        if (/spotify/i.test(title.value + area.value) && !note.querySelector('button')) noLink(/https?:|spotify:/i.test(title.value) ? '' : title.value.trim());
+        if (/spotify/i.test(title.value + area.value) && !note.querySelector('button')) return noLink(/https?:|spotify:/i.test(title.value) ? '' : title.value.trim());
+        if (note.querySelector('button')) note.querySelector('button').click(); // קישור לשיר אחד: עוברים ישר לתוצאות שלו
         return;
       }
       var songs = parse(area.value);
@@ -297,11 +328,21 @@
     pick.multiple = true;
     pick.hidden = true;
     pick.addEventListener('change', function () {
-      var files = Array.prototype.slice.call(pick.files), added = 0, bad = 0;
+      var files = Array.prototype.slice.call(pick.files);
       pick.value = ''; // כדי שאפשר יהיה לבחור שוב את אותו צילום
-      if (!files.length) return;
+      if (files.length) add(files);
+    });
+    // צילומים שהגיעו בזמן שהקודמים עוד נקראים מחכים לתורם
+    var queue = Promise.resolve();
+    function add(files) {
+      left++;
       shot.disabled = go.disabled = true;
-      files.reduce(function (p, f, i) {
+      queue = queue.then(function () { if (mine === run) return readAll(files); });
+    }
+    current = { form: true, add: add, get: function () { return { name: title.value, text: area.value }; } };
+    function readAll(files) {
+      var added = 0, bad = 0;
+      return files.reduce(function (p, f, i) {
         return p.then(function () {
           if (mine !== run) return;
           say(files.length > 1 ? 'קורא צילום ' + (i + 1) + ' מתוך ' + files.length + '…' : 'קורא את הצילום… בפעם הראשונה זה לוקח קצת יותר.');
@@ -318,23 +359,25 @@
         });
       }, Promise.resolve()).then(function () {
         if (mine !== run) return;
-        shot.disabled = go.disabled = false;
+        shot.disabled = go.disabled = --left > 0;
         say(added ? (added === 1 ? 'נוסף שיר אחד' : 'נוספו ' + added + ' שירים') + '. עבור על הרשימה ותקן שמות שנקראו לא נכון, ואז לחץ "מצא אקורדים".' + (bad ? ' ' + bad + ' מהצילומים לא נקראו.' : '')
           : bad ? 'לא הצלחתי לקרוא את הצילום. בדוק את החיבור לאינטרנט ונסה שוב.'
           : 'לא מצאתי שירים חדשים בצילום. צלם את מסך הפלייליסט ב-Spotify, כך שיראו את שמות השירים והזמרים.');
         area.scrollTop = area.scrollHeight;
       });
-    });
+    }
     [title, area].forEach(function (x) { x.addEventListener('input', aboutLink); });
     title.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
     acts.append(go);
-    var green = spotify.ready && button(spotify.signedIn() ? '♫ הפלייליסטים שלי ב-Spotify' : '♫ התחבר ל-Spotify ובחר פלייליסט', function () { fromSpotify(title.value.trim(), ''); }, 'il-spot');
+    var linked = spotify.ready && spotify.signedIn(); // רק מי שכבר חיבר חשבון רואה את האפשרויות של Spotify
+    var green = linked && button('♫ הפלייליסטים שלי ב-Spotify', function () { fromSpotify(title.value.trim(), ''); }, 'il-spot');
     fill([
       green,
-      make('p', '', (green ? 'או הדבק קישור לפלייליסט ב-Spotify, או רשימת שירים.' : (tv ? 'כתוב ' : 'צלם את הפלייליסט ב-Spotify והוסף כאן את הצילום, או כתוב ') + 'שמות של שירים, שיר בכל שורה: שם השיר, מקף, ושם הזמר.') + ' האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
+      make('p', '', (green ? 'הדבק קישור לפלייליסט מ-Spotify, הוסף צילום מסך או כתוב שמות של שירים.' : (tv ? 'כתוב ' : 'צלם את הפלייליסט ב-Spotify והוסף כאן את הצילום, או כתוב ') + 'שמות של שירים, שיר בכל שורה: שם השיר, מקף, ושם הזמר.') + ' האפליקציה תמצא להם אקורדים ותיצור פלייליסט חדש.'),
       tv ? make('p', 'il-warn', 'בטלוויזיה קשה להקליד רשימה. נוח יותר לייבא בטלפון או במחשב, ועם סנכרון הפלייליסט יופיע גם כאן.') : null,
       tv ? null : shot, tv ? null : pick,
-      field('השירים', area), field('שם לפלייליסט החדש (לא חובה)', title), note, acts,
+      field(linked ? 'הדבק כאן קישור לפלייליסט מ-Spotify' : 'הדבק קישור לפלייליסט מ-YouTube, או שמות שירים', area),
+      linked ? null : make('p', 'il-dim', 'מ-Spotify עובד כאן קישור לשיר אחד.' + (tv ? '' : ' לפלייליסט שלם מ-Spotify לחץ למעלה על "הוסף צילום מסך".')), field('שם לפלייליסט החדש (לא חובה)', title), note, acts,
       make('p', 'il-dim', 'אפשר גם להדביק טבלה עם עמודות של שיר ואמן. עד ' + MAX + ' שירים בפעם אחת.'),
       spotify.signedIn() ? button('התנתק מ-Spotify', function () { spotify.signOut(); start(title.value, area.value); }, 'il-out') : null,
     ]);
@@ -345,6 +388,7 @@
   // לחצו "מצא אקורדים" עם קישור לפלייליסט: מסך נפרד, שאומר שלא נוצר כלום ומה כן אפשר לעשות
   function noLink(name) {
     run++;
+    current = { get: function () { return { name: name, text: '' }; } };
     var acts = make('div', 'il-next'), photo = tv ? null : button('📷 הוסף צילום מסך של הפלייליסט', function () { start(name, '', true); }, 'il-main');
     var names = button('✏️ כתוב את שמות השירים', function () {
       start(name, '');
@@ -357,6 +401,43 @@
     fill([h, make('p', '', 'הדבקת קישור לפלייליסט, ו-Spotify לא מאפשרת לאפליקציה לקרוא ממנו את השירים. כך כן אפשר:'), acts,
       photo ? make('p', 'il-dim', 'צילום מסך: פתח את הפלייליסט ב-Spotify, צלם את המסך כך שיראו את שמות השירים והזמרים, וחזור לכאן. ברשימה ארוכה גלול וצלם שוב, ובחר את כל הצילומים יחד.') : make('p', 'il-dim', 'בטלפון ובמחשב אפשר גם להוסיף צילום מסך של הפלייליסט, במקום לכתוב.')]);
     (photo || names).focus({ preventScroll: true });
+  }
+
+  // ---------- קישור לפלייליסט של YouTube ----------
+  function youtubeId(text) {
+    var m = /https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/\S*[?&]list=([\w-]{10,64})/i.exec(text);
+    return m && m[1];
+  }
+  // "Oasis - Wonderwall (Official Video) [HD]" בערוץ של Oasis: מורידים את התוספות, ומפרידים בין השיר לזמר
+  function fromVideo(v) {
+    var t = v.title.replace(/\s*[([{][^)\]}]*[)\]}]/g, ' ').replace(/\s*[|｜].*$/, '')
+      .replace(/\s+(official (music )?(video|audio)|lyrics?( video)?|hd|hq|4k|הקליפ הרשמי|קליפ רשמי|מילים)\s*$/i, '').replace(/\s+/g, ' ').trim() || v.title;
+    var parts = t.split(/\s*[-–—]\s+|\s+[-–—]\s*/).filter(Boolean), topic = /^(.*) - Topic$/.exec(v.channel);
+    if (topic) return { a: t, b: topic[1], sure: true }; // ערוץ אוטומטי של YouTube: שם הסרטון הוא שם השיר
+    if (parts.length > 1) return { a: parts.slice(1).join(' - '), b: parts[0], sure: false };
+    return { a: t, b: '', sure: true };
+  }
+  function fromYouTube(name, link) {
+    var mine = ++run, id = youtubeId(link);
+    function say(text, again) {
+      var acts = make('div', 'il-acts'), p = make('p', '', text);
+      p.setAttribute('role', 'status');
+      if (again) acts.append(button('נסה שוב', function () { fromYouTube(name, link); }, 'il-main'));
+      acts.append(button('חזרה', function () { start(name, link); }));
+      fill([p, acts]);
+      acts.firstChild.focus({ preventScroll: true });
+    }
+    say('קורא את הפלייליסט מ-YouTube…');
+    fetch('/api/playlist?list=' + encodeURIComponent(id)).then(function (r) {
+      if (mine !== run) return;
+      if (r.status === 404) return say('YouTube לא מצאה את הפלייליסט. אולי הוא פרטי. ב-YouTube אפשר לשנות אותו ל"ציבורי" או ל"לא רשום", ולנסות שוב.');
+      if (!r.ok) return say('YouTube לא ענתה. נסה שוב בעוד כמה דקות.', true);
+      return r.json().then(function (d) {
+        if (mine !== run) return;
+        if (!d.songs.length) return say('אין בפלייליסט הזה שירים.');
+        search(name || d.name || 'רשימה מ-YouTube', d.songs.map(fromVideo), link, d.total, 'https://www.youtube.com/playlist?list=' + id, 'YouTube');
+      });
+    }).catch(function () { if (mine === run) say('אין חיבור לאינטרנט. נסה שוב.', true); });
   }
 
   // ---------- קישור של Spotify ----------
@@ -372,12 +453,13 @@
     var app = window.ChordsTvApp, mine = ++run;
     var back = button('חזרה', function () { start(name, link); });
     function alive() { return mine === run; }
-    function say(text, main, extra) {
+    function say(text, main, extra, photo) {
       var acts = make('div', 'il-acts'), p = make('p', '', text);
       p.setAttribute('role', 'status');
       if (main) acts.append(main);
       acts.append(back);
       fill([logo(), p, extra, acts]);
+      if (photo) acts.append(button('📷 הוסף צילום מסך במקום', function () { start(name, '', true); }));
       acts.firstChild.focus({ preventScroll: true });
     }
     function wrong(e) {
@@ -386,8 +468,8 @@
     }
     function login() {
       if (app) return remote();
-      say('התחבר פעם אחת לחשבון Spotify שלך. הסיסמה מוקלדת רק אצל Spotify, והאישור הוא לקריאת פלייליסטים בלבד. בשלב זה החיבור פתוח למוזמנים בלבד.',
-        button('התחבר ל-Spotify', function () { spotify.signIn({ name: name, link: link }); }, 'il-main'));
+      say('התחבר פעם אחת לחשבון Spotify שלך. הסיסמה מוקלדת רק אצל Spotify, והאישור הוא לקריאת פלייליסטים בלבד. החיבור פתוח כרגע רק לבעל האפליקציה. לכל השאר יש צילום מסך.',
+        button('התחבר ל-Spotify', function () { spotify.signIn({ name: name, link: link }); }, 'il-main'), null, true);
     }
     // באפליקציה (בטלוויזיה ובטלפון) מאשרים בדפדפן, והאישור חוזר לכאן לבד
     function remote() {
@@ -398,10 +480,10 @@
         qr.innerHTML = r.qr; // ציור הברקוד, מהשרת שלנו
         text.append(make('p', '', tv ? 'סרוק את הברקוד במצלמת הטלפון, ואשר שם את החיבור.' : 'לחץ על הכפתור ואשר בדפדפן. אפשר גם לסרוק את הברקוד מטלפון אחר.'),
           make('p', '', 'ודא שבטלפון מופיע המספר:'), make('b', 'il-code', r.check),
-          make('p', 'il-dim', 'המסך הזה יתעדכן לבד. בשלב זה החיבור פתוח למוזמנים בלבד.'));
+          make('p', 'il-dim', 'המסך הזה יתעדכן לבד. החיבור פתוח כרגע רק לבעל האפליקציה.'));
         box.append(qr, text);
         say(tv ? 'חיבור ל-Spotify בלי להקליד סיסמה בשלט' : 'חיבור ל-Spotify',
-          !tv && app.openBrowser ? button('התחבר בדפדפן', function () { app.openBrowser(r.link); }, 'il-main') : null, box);
+          !tv && app.openBrowser ? button('התחבר בדפדפן', function () { app.openBrowser(r.link); }, 'il-main') : null, box, !tv);
         return r.wait(alive).then(function () { if (alive()) fromSpotify(name, link); });
       }).catch(wrong);
     }
@@ -436,7 +518,8 @@
     }
   }
 
-  function search(name, songs, text, total, source) {
+  function search(name, songs, text, total, source, site) {
+    current = { get: function () { return { name: name, text: text }; } };
     var mine = ++run, cut = total - MAX, done = 0, at = 0;
     songs = songs.slice(0, MAX);
     var status = make('p'), list = make('ol', 'il-rows'), acts = make('div', 'il-acts');
@@ -450,9 +533,9 @@
       draw(row);
       return row;
     });
-    var from = source && make('a', 'il-dim', 'שמות השירים מ-Spotify: ' + name);
+    var from = source && make('a', 'il-dim', 'שמות השירים מ-' + (site || 'Spotify') + ': ' + name);
     if (from) { from.href = source; from.target = '_blank'; from.rel = 'noopener'; }
-    fill([status, from && logo(), from, cut > 0 ? make('p', 'il-warn', 'הרשימה ארוכה: נלקחו ' + MAX + ' השירים הראשונים, ו-' + cut + ' לא נכללו.') : null, acts, list]);
+    fill([status, from && !site && logo(), from, cut > 0 ? make('p', 'il-warn', 'הרשימה ארוכה: נלקחו ' + MAX + ' השירים הראשונים, ו-' + cut + ' לא נכללו.') : null, acts, list]);
     acts.lastChild.focus({ preventScroll: true });
     function count() {
       if (mine !== run) return;
@@ -606,5 +689,7 @@
   addMenuItem();
   var waiting = spotify.ready && spotify.pending(); // חזרנו עכשיו מההתחברות ל-Spotify: ממשיכים מאותו מקום
   if (waiting) { show(); fromSpotify(waiting.name, waiting.link); }
-  window.__importList = { parse: parse, look: look, plain: plain };
+  window.__importShared = shared; // האפליקציה קוראת לזה כשמשתפים אליה בזמן שהיא פתוחה
+  shared();
+  window.__importList = { fromVideo: fromVideo, youtubeId: youtubeId, parse: parse, look: look, plain: plain };
 })();
