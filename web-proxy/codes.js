@@ -8,6 +8,18 @@
   var make = parts.make, page, body, run = 0, back = null, app = window.ChordsTvApp, tv = false;
   try { tv = / TV$/.test(app.model()); } catch (e) { app = null; }
   var ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2.500v2.500H14zM18 18h2v2h-2zM18.500 14H20M14 20h1.500"/></svg>';
+  // התפריט הצדדי. לכל קטגוריה צבע משלה (--mn): ענבר לפלייליסטים, סגול לג'אם. הרקע של התפריט כהה גם בתצוגה הבהירה.
+  var MENU_CSS =
+    '.menu-panel .menu-text{font-weight:600}.menu-panel .menu-text small{font-weight:400}' +
+    '.menu-panel .menu-icon{flex:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:36px;height:36px;border-radius:11px;background:#ffffff14;font-size:18px}' +
+    '.mn-lists,.mn-top-lists{--mn:255,179,64}.mn-jam,.mn-top-jam{--mn:176,140,255}' +
+    '.menu-panel .mn-open{margin-top:4px;padding:10px;border:1px solid rgba(var(--mn),.38);border-radius:16px;background:linear-gradient(270deg,rgba(var(--mn),.26),rgba(var(--mn),.07))}' +
+    '.menu-panel .mn-open:hover,.menu-panel .mn-open:active{background:linear-gradient(270deg,rgba(var(--mn),.36),rgba(var(--mn),.12))}' +
+    '.mn-open .menu-text{font-size:19px;font-weight:800}.menu-panel .mn-open .menu-icon{width:40px;height:40px;background:rgba(var(--mn),.3);font-size:21px}' +
+    '.mn-arrow{display:flex;align-items:center;justify-content:center;flex:none;margin-inline-start:auto;width:26px;height:26px;border-radius:50%;background:rgba(var(--mn),.22);color:rgb(var(--mn));transition:transform .18s}.mn-open[aria-expanded=true] .mn-arrow{transform:rotate(180deg)}' +
+    '.mn-sub{display:flex;flex-direction:column;gap:2px;box-sizing:border-box;margin:2px 14px 6px 0;padding:5px;border:1px solid rgba(var(--mn),.28);border-radius:14px;background:rgba(var(--mn),.07);animation:mn-in .18s ease-out}' +
+    '.menu-panel .mn-sub .menu-item{padding:7px 8px}.menu-panel .mn-sub .menu-icon{width:32px;height:32px;background:rgba(var(--mn),.17);font-size:16px}' +
+    '@keyframes mn-in{from{opacity:0;transform:translateY(-8px)}}@media(prefers-reduced-motion:reduce){.mn-sub{animation:none}.mn-arrow{transition:none}}';
   var CSS =
     '.pl-songs>li>.qr-song{flex:none;align-self:center;display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin-inline-end:2px;border:0;border-radius:8px;background:var(--surface-2);color:var(--text);cursor:pointer}' +
     '.pl-sub .qr-list{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:0;border-radius:999px;background:var(--surface-2);color:var(--text);font:600 14px system-ui,sans-serif;cursor:pointer}' +
@@ -16,8 +28,9 @@
     '.qr-acts{display:flex;flex-direction:column;gap:10px;margin:14px 0}.bt .qr-acts button{padding:13px 18px;border:1px solid var(--pill-border);border-radius:14px;background:var(--surface);font-weight:600;font-size:17px;overflow-wrap:anywhere}' +
     '.bt .qr-acts .qr-main{background:var(--pill-main);color:#141414;border-color:transparent}' +
     '.qr form{display:flex;gap:8px;margin:0 0 14px}.qr input{flex:1;min-width:0;box-sizing:border-box;padding:12px 14px;border:1px solid var(--pill-border);border-radius:14px;background:var(--surface);color:var(--text);font:17px system-ui,sans-serif}.bt .qr form button{padding:0 18px;border:1px solid var(--pill-border);border-radius:14px;background:var(--surface-2);font-weight:600}' +
-    '.menu-panel{overflow-y:auto}.menu-panel>*{flex-shrink:0}.mn-sub{display:flex;flex-direction:column;gap:2px;margin-inline-start:22px;padding-inline-start:6px;border-inline-start:2px solid #ffb34080}.mn-sub[hidden]{display:none}.mn-arrow{margin-inline-start:auto;opacity:.7;transition:transform .15s}.mn-open[aria-expanded=true] .mn-arrow{transform:rotate(-90deg)}' +
-    (tv ? '.menu-panel .menu-item{padding-block:5px}.menu-panel .sy-card{margin-bottom:4px}' : '') +
+    '.menu-panel{overflow-y:auto}.menu-panel>*{flex-shrink:0}' +
+    MENU_CSS + '.mn-sub[hidden],.menu-panel [data-mn-real]{display:none}' +
+    (tv ? '.menu-panel .menu-item,.menu-panel .mn-sub .menu-item{padding-block:4px}.menu-panel .mn-open{padding-block:5px}.menu-panel .sy-card{margin-bottom:4px}' : '') +
     '@media(max-width:620px){.qr-pair{flex-direction:column;gap:16px;text-align:center}.qr-pair>div:last-child{width:100%}.qr h2{font-size:23px}.qr-pair h2{text-align:center}}@media print{.qr-song,.qr-list{display:none!important}}';
 
   function lists() {
@@ -222,7 +235,7 @@
     menu();
   }
 
-  // ---------- "הפלייליסטים שלי" בתפריט הצדדי: לחיצה פותחת וסוגרת מתחתיה את כל מה שקשור לפלייליסטים ----------
+  // ---------- "הפלייליסטים שלי" ו"ג'אם" בתפריט הצדדי: לחיצה פותחת וסוגרת מתחתיהן את כל מה שקשור לעניין ----------
   // הלב שבבר העליון נשאר קיצור דרך.
   function menu() {
     var panel = document.querySelector('.menu-panel');
@@ -235,28 +248,74 @@
     ];
     if (I && !tv) rows.push(['⬇', 'ייבוא רשימת שירים', 'מ-YouTube או מ-Spotify', I.open]);
     if (I) rows.push(['📱', tv ? 'ייבוא רשימה בסריקת קוד' : 'קבלת רשימה בסריקת קוד', tv ? 'מ-YouTube או מ-Spotify' : 'מטלפון אחר, ישר לכאן', I.receive]);
-    function item(icon, title, small, cls) {
-      var b = make('button', 'menu-item ' + cls), label = make('span', 'menu-text', title);
-      label.appendChild(make('small', '', small));
-      b.append(make('span', 'menu-icon', icon), label);
-      return b;
-    }
-    var top = item('📋', 'הפלייליסטים שלי', 'רשימות, שיתוף וייבוא', 'mn-open'), sub = make('div', 'mn-sub');
-    function fold(open) { sub.hidden = !open; top.setAttribute('aria-expanded', open); }
-    top.append(make('span', 'mn-arrow', '‹'));
-    top.addEventListener('click', function () { fold(sub.hidden); });
-    rows.forEach(function (r) {
-      var b = item(r[0], r[1], r[2], 'mn-item');
-      b.addEventListener('click', function () {
-        panel.querySelector('.menu-head button').click();
-        r[3]();
-      });
-      sub.append(b);
+    after = group(panel, after, '📋', 'הפלייליסטים שלי', 'רשימות, שיתוף וייבוא', 'mn-lists');
+    rows.forEach(function (r) { after.append(item(r[0], r[1], r[2], panel, r[3])); });
+    group(panel, after, '📡', JAM, 'נגינה יחד, כולם גוללים איתך', 'mn-jam');
+    // בכל פתיחה של התפריט מתחילים סגור, כדי שיישאר קצר. ג'אם פעיל נשאר פתוח: הקוד והיציאה ממנו תמיד לפנינו.
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest || !e.target.closest('.menu-btn')) return;
+      jam(panel);
+      Array.prototype.forEach.call(panel.querySelectorAll('.mn-sub'), function (x) { fold(x, x.dataset.live === '1'); });
+    }, true);
+    // מספר העוקבים של הג'אם מתעדכן באתר בלי להחליף שורות
+    new MutationObserver(function () { jam(panel); }).observe(panel, { characterData: true, childList: true, subtree: true });
+    jam(panel);
+  }
+  function item(icon, title, small, panel, go) {
+    var b = make('button', 'menu-item mn-item'), label = make('span', 'menu-text', title);
+    if (small) label.appendChild(make('small', '', small));
+    b.append(make('span', 'menu-icon', icon), label);
+    if (go) b.addEventListener('click', function () {
+      panel.querySelector('.menu-head button').click();
+      go();
     });
-    fold(false);
+    return b;
+  }
+  // שורה שפותחת וסוגרת את תת-התפריט שמתחתיה. מחזיר את תת-התפריט.
+  function group(panel, after, icon, title, small, cls) {
+    var top = item(icon, title, small), sub = make('div', 'mn-sub ' + cls);
+    top.className = 'menu-item mn-open mn-top-' + cls.slice(3);
+    var arrow = make('span', 'mn-arrow');
+    arrow.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    top.append(arrow);
+    top.addEventListener('click', function () { fold(sub, sub.hidden); });
     after.after(top, sub);
-    // בכל פתיחה של התפריט מתחילים סגור, כדי שיישאר קצר
-    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.menu-btn')) fold(false); }, true);
+    fold(sub, false);
+    return sub;
+  }
+  function fold(sub, open) {
+    sub.hidden = !open;
+    sub.previousSibling.setAttribute('aria-expanded', open);
+  }
+  // שורות הג'אם שייכות לאתר, והוא מחליף אותן כשג'אם נפתח או נגמר. לכן לא מזיזים אותן: הן מוסתרות,
+  // ובתת-התפריט יש לכל אחת שורה זהה שלוחצת עליה. כל שורה שהאתר יוסיף עם המילה "ג'אם" תיכנס לכאן לבד.
+  var JAM = "ג'אם";
+  function jam(panel) {
+    var sub = panel.querySelector('.mn-jam');
+    if (!sub) return;
+    var real = Array.prototype.filter.call(panel.children, function (b) {
+      return b.matches('.menu-item:not(.mn-open):not(.bt-open)') && b.textContent.indexOf(JAM) >= 0;
+    });
+    // מאפיין ולא מחלקה: tv.js מעתיק את המחלקות של השורה האחרונה לשורת "יציאה מהאפליקציה"
+    real.forEach(function (b) { if (!b.hasAttribute('data-mn-real')) b.setAttribute('data-mn-real', ''); });
+    var now = real.map(function (b) { return b.textContent; }).join('|');
+    if (sub.dataset.now === now) return;
+    var was = sub.contains(document.activeElement);
+    sub.dataset.now = now;
+    sub.textContent = '';
+    real.forEach(function (b) {
+      var text = b.querySelector('.menu-text'), small = text && text.querySelector('small');
+      sub.append(item((b.querySelector('.menu-icon') || {}).textContent, text ? text.firstChild.textContent : b.textContent, small && small.textContent, null, null));
+      sub.lastChild.addEventListener('click', function () { b.click(); }); // האתר סוגר את התפריט בעצמו
+    });
+    var live = real.some(function (b) { return /שלי|סיים|יציאה/.test(b.textContent); }), top = sub.previousSibling.querySelector('.menu-text');
+    top.firstChild.textContent = live ? JAM + ' פעיל' : JAM;
+    top.lastChild.textContent = live ? 'קוד ויציאה' : 'נגינה יחד, כולם גוללים איתך';
+    if ((sub.dataset.live === '1') !== live) {
+      sub.dataset.live = live ? '1' : '0';
+      fold(sub, live);
+    }
+    if (was) (sub.hidden ? sub.previousSibling : sub.firstChild).focus({ preventScroll: true });
   }
 
   document.head.appendChild(make('style', '', CSS));
