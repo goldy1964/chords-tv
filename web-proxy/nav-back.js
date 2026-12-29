@@ -228,7 +228,7 @@
   }
 
   var css = document.createElement('style');
-  css.textContent = '@keyframes nb-last{0%,70%{box-shadow:0 0 0 3px #ffb340}100%{box-shadow:0 0 0 3px transparent}}.nb-last{border-radius:12px;animation:nb-last 4s ease-out forwards}';
+  css.textContent = 'html.tv-keys .pl-title{padding:5px 12px}@keyframes nb-last{0%,70%{box-shadow:0 0 0 3px #ffb340}100%{box-shadow:0 0 0 3px transparent}}.nb-last{border-radius:12px;animation:nb-last 4s ease-out forwards}';
   document.head.appendChild(css);
   new MutationObserver(changed).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-id', 'hidden'] });
   changed();
