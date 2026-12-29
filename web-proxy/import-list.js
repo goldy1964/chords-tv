@@ -179,7 +179,7 @@
   var make = window.ytParts.make, page, body, run = 0, rows = [], tv = false;
   try { tv = / TV$/.test(window.ChordsTvApp.model()); } catch (e) { /* דפדפן רגיל */ }
   var CSS =
-    '.il-name{overflow-wrap:anywhere}.il-got{font-size:20px}.pl-view>.il-open,.pl-view>.il-add{display:block;width:100%;margin:0 0 14px;padding:11px 14px;border:1px dashed var(--pill-border);border-radius:10px;background:none;color:var(--text);font:600 15px system-ui,sans-serif;cursor:pointer}' +
+    '.il-name{overflow-wrap:anywhere}.il-got{font-size:20px}.pl-sub .il-add{padding:7px 14px;border:0;border-radius:999px;background:var(--surface-2);color:var(--text);font:600 14px system-ui,sans-serif;cursor:pointer}.pl-view>.il-open{display:block;width:100%;margin:0 0 14px;padding:11px 14px;border:1px dashed var(--pill-border);border-radius:10px;background:none;color:var(--text);font:600 15px system-ui,sans-serif;cursor:pointer}' +
     '.il{max-width:760px;margin:0 auto;font-size:16px;line-height:1.5}.il p{margin:0 0 12px}.il .il-dim{color:var(--muted);font-size:14px}' +
     '.il textarea,.il input{box-sizing:border-box;width:100%;margin:0 0 12px;padding:11px 13px;border:1px solid var(--pill-border);border-radius:12px;background:var(--surface);color:var(--text);font:16px/1.5 system-ui,sans-serif}' +
     '.bt .il-shot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.il-field{display:block;margin:0 0 4px;font-weight:600}.il-field textarea,.il-field input{margin-top:6px;font-weight:400}.bt .il-link{display:block;margin-top:10px;padding:9px 16px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
@@ -187,7 +187,7 @@
     '.bt .il-spot{display:block;width:100%;margin:0 0 14px;padding:13px 18px;border:0;border-radius:999px;background:#1ed760;color:#08150c;font-weight:700}.il-logo{display:block;width:102px;height:32px;margin:0 0 14px;background:currentColor;-webkit-mask:url(/spotify-logo.svg) center/contain no-repeat;mask:url(/spotify-logo.svg) center/contain no-repeat}.il-lists .il-text b{white-space:normal}.il-pair{display:flex;align-items:center;gap:22px;margin:0 0 14px}.il-qr{flex:none;box-sizing:border-box;width:216px;padding:12px;border-radius:14px;background:#fff;line-height:0}.il-code{display:block;margin:0 0 12px;font:700 38px ui-monospace,monospace;letter-spacing:6px;direction:ltr;text-align:right}@media(max-width:560px){.il-pair{flex-direction:column}.il-code{text-align:center}}.il a{display:block;margin:0 0 12px;color:inherit}.bt .il-out{padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}.il-acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.il .il-acts button{padding:11px 20px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:600}' +
     '.il .il-acts .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il button:disabled{opacity:.45}' +
     '.il-h{margin:0 0 10px;font-size:22px}.il-next{display:flex;flex-direction:column;gap:10px;margin:0 0 16px}.bt .il-next button{padding:14px 18px;border:1px solid var(--pill-border);border-radius:999px;background:var(--surface);font-weight:700}.bt .il-next .il-main{background:var(--pill-main);color:#141414;border-color:transparent}.il-warn{color:#ffb340}[data-theme=light] .il-warn{color:#a35200}' +
-    '.il-wide button{flex:1}.il-tv{display:flex;align-items:center;gap:30px;margin:0 0 18px}.il-tv .il-qr{width:250px;min-height:250px}.il-tv svg{width:100%;height:auto}.il-tv .il-steps{font-size:21px}.il-wait{color:#ffb340;font-weight:600}[data-theme=light] .il-wait{color:#a35200}' +
+    '@media(max-width:560px){.il-tv{flex-direction:column;gap:16px}}.il-wide button{flex:1}.il-tv{display:flex;align-items:center;gap:30px;margin:0 0 18px}.il-tv .il-qr{width:250px;min-height:250px}.il-tv svg{width:100%;height:auto}.il-tv .il-steps{font-size:21px}.il-wait{color:#ffb340;font-weight:600}[data-theme=light] .il-wait{color:#a35200}' +
     '.il-steps{margin:0 0 14px;padding:0 26px 0 0;font-size:18px}.il-steps li{margin:0 0 9px;padding-inline-start:4px}.il-steps li::marker{font-weight:800}' +
     '.il-rows{display:flex;flex-direction:column;gap:7px;margin:0 0 16px;padding:0;list-style:none}' +
     '.il-row{border-radius:12px;background:var(--surface);overflow:hidden}' +
@@ -222,11 +222,11 @@
 
   // ---------- הוספת רשימה לטלוויזיה, בסריקת קוד ----------
   // בשלט קשה להדביק ולהקליד, ולכן הטלוויזיה מציגה קוד QR. הטלפון שסורק אותו פותח את מסך הייבוא,
-  // והפלייליסט המוכן עובר לטלוויזיה דרך api/tv-import.js. אף אחד מהם לא צריך להיות מחובר לחשבון.
-  var toName = null; // בטלפון: שם הפלייליסט בטלוויזיה שמוסיפים אליו, או '' לרשימה חדשה
+  // והפלייליסט המוכן עובר לטלוויזיה דרך api/codes.js. אף אחד מהם לא צריך להיות מחובר לחשבון.
+  var toScreen = 'לטלוויזיה', toName = null; // בטלפון: שם הפלייליסט בטלוויזיה שמוסיפים אליו, או '' לרשימה חדשה
   var toTv = (/^#tv=([\w-]{43})$/.exec(location.hash) || [])[1] || ''; // בטלפון: הטלוויזיה שאליה שולחים
   function ask(data) {
-    return fetch('/api/tv-import', {
+    return fetch('/api/codes', {
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', 'X-Chords': '1' }, body: JSON.stringify(data),
     }).then(function (r) {
@@ -241,7 +241,7 @@
     ['סרוק את הקוד במצלמת הטלפון.', 'הדבק שם קישור לפלייליסט מ-YouTube או מ-Spotify.', into ? 'השירים יתווספו לפלייליסט הזה לבד.' : 'הפלייליסט ייפתח כאן לבד.'].forEach(function (t) { steps.append(make('li', '', t)); });
     var wait = make('p', 'il-wait', 'מכין קוד…'), acts = make('div', 'il-next');
     wait.setAttribute('role', 'status');
-    var typing = into ? button('סגור', function () { close(); }) : button('⌨️ הקלדת שמות שירים עם השלט', function () { start('', ''); });
+    var typing = into ? button('סגור', function () { close(); }) : button(tv ? '⌨️ הקלדת שמות שירים עם השלט' : 'ייבוא במכשיר הזה', function () { start('', ''); });
     acts.append(typing);
     var h = make('h2', 'il-h il-name', into ? '📃 ' + into.name : '➕ רשימה חדשה');
     side.append(steps, make('p', 'il-dim', 'לא צריך להתחבר לשום חשבון.'), wait);
@@ -255,7 +255,7 @@
       acts.prepend(b);
       b.focus({ preventScroll: true });
     }
-    ask({ title: into ? into.name : '' }).then(function (p) {
+    ask({ title: into ? into.name : '', tv: tv }).then(function (p) {
       if (mine !== run) return;
       qr.innerHTML = p.qr; // ציור הקוד, מהשרת שלנו
       wait.textContent = '⏳ מחכה לשירים מהטלפון…';
@@ -305,18 +305,18 @@
   }
   // בטלפון: הפלייליסט מוכן, ושולחים אותו לטלוויזיה
   function send(list) {
-    var mine = ++run, h = make('h2', 'il-h', 'שולח לטלוויזיה…'), text = make('p'), acts = make('div', 'il-next');
+    var mine = ++run, h = make('h2', 'il-h', 'שולח ' + toScreen + '…'), text = make('p'), acts = make('div', 'il-next');
     current = null;
     h.setAttribute('role', 'status');
     fill([h, text, acts]);
     ask({ id: toTv, list: list }).then(function () {
       if (mine !== run) return;
-      h.textContent = '✓ נשלח לטלוויזיה: ' + (toName || list.name);
-      text.textContent = songCount(list.songs.length) + '. הטלוויזיה תציג אותם תוך כמה שניות. אפשר לסגור את הדף הזה.';
+      h.textContent = '✓ נשלח ' + toScreen + ': ' + (toName || list.name);
+      text.textContent = songCount(list.songs.length) + '. הם יופיעו שם תוך כמה שניות. אפשר לסגור את הדף הזה.';
     }, function (e) {
       if (mine !== run) return;
       var gone = e.message === '404';
-      h.textContent = 'הפלייליסט לא הגיע לטלוויזיה';
+      h.textContent = 'הפלייליסט לא נשלח ' + toScreen;
       text.textContent = gone ? 'תוקף הקוד הסתיים. אפשר לשמור את הפלייליסט כאן בטלפון, או לסרוק קוד חדש ולייבא שוב.' : 'בדוק את החיבור לאינטרנט ונסה שוב.';
       if (!gone) acts.append(button('נסה שוב', function () { send(list); }, 'il-main'));
       acts.append(button('שמור בטלפון', function () { finish(list); }, gone ? 'il-main' : ''));
@@ -496,7 +496,7 @@
       sp.append(make('b', '', 'Spotify: '), 'הדבק את הקישור, ונפתח לך את הפלייליסט כדי לצלם אותו.');
       ways.append(yt, sp);
       acts.classList.add('il-wide');
-      fill([make('p', 'il-wait', toName ? '📺 השירים יתווספו בטלוויזיה לפלייליסט: ' + toName : '📺 רשימה חדשה לטלוויזיה'), ways, field('הדבק כאן קישור לפלייליסט, או שמות שירים', area), note, acts, shot, pick,
+      fill([make('p', 'il-wait', toName ? '📺 השירים יתווספו לפלייליסט: ' + toName : '📺 רשימה חדשה ' + toScreen), ways, field('הדבק כאן קישור לפלייליסט, או שמות שירים', area), note, acts, shot, pick,
         toName ? null : field('שם לפלייליסט החדש (לא חובה)', title)]);
       go.focus({ preventScroll: true });
       if (photo) shot.click();
@@ -694,7 +694,7 @@
       var check = rows.filter(function (r) { return r.state === 'check'; }).length, none = rows.filter(function (r) { return r.state === 'none'; }).length;
       status.textContent = busy ? 'מוצא אקורדים… ' + done + ' מתוך ' + rows.length + '. אפשר להמשיך לגלול בינתיים.'
         : 'סיימתי. נמצאו אקורדים ל-' + ready + ' מתוך ' + rows.length + '.' + (check ? ' ' + check + ' מסומנים ב-? וכדאי לבדוק אותם.' : '') + (none ? ' השירים עם ✗ לא ייכנסו לפלייליסט.' : '');
-      save.textContent = busy ? 'שמירה (עוד רגע…)' : (toTv ? 'שלח לטלוויזיה: ' : 'צור פלייליסט עם ') + songCount(ready);
+      save.textContent = busy ? 'שמירה (עוד רגע…)' : (toTv ? 'שלח ' + toScreen + ': ' : 'צור פלייליסט עם ') + songCount(ready);
       save.disabled = busy || !ready;
       if (!save.disabled && document.activeElement === acts.lastChild) save.focus({ preventScroll: true }); // בשלט: ישר אל השמירה
     }
@@ -829,11 +829,11 @@
   }
   // בטלוויזיה, בתוך פלייליסט שמותר לערוך: הוספת שירים אליו מהטלפון
   function addMore() {
-    var view = tv && document.querySelector('.pl-view[data-id]'), head = view && view.querySelector('.pl-head'), old = document.querySelector('.il-add');
+    var view = tv && document.querySelector('.pl-view[data-id]'), head = view && view.querySelector('.pl-sub'), old = document.querySelector('.il-add');
     var ok = head && !view.classList.contains('sh-lock');
-    if (old && (!ok || old.parentNode !== view)) { old.remove(); old = null; }
+    if (old && (!ok || old.parentNode !== head)) { old.remove(); old = null; }
     if (!ok || old) return;
-    head.after(button('📱 הוסף שירים מהטלפון', function () {
+    head.append(button('📱 הוסף מהטלפון', function () {
       var id = view.dataset.id, p = (JSON.parse(localStorage.getItem('playlists')) || []).filter(function (x) { return x.id === id; })[0];
       if (!p) return;
       show();
@@ -866,11 +866,11 @@
   shared();
   if (toTv && !tv) { // סרקו את הקוד שבטלוויזיה
     show();
-    fill([make('p', '', 'מתחבר לטלוויזיה…')]);
-    ask({ id: toTv, hello: true }).then(function (a) { toName = a.title; start('', ''); }, function (e) {
+    fill([make('p', '', 'בודק את הקוד…')]);
+    ask({ id: toTv, hello: true }).then(function (a) { toName = a.title; if (!a.tv) toScreen = 'למכשיר השני'; start('', ''); }, function (e) {
       if (e.message !== '404') return start('', ''); // אין קליטה לרגע: אפשר להתחיל, ולשלוח בסוף
-      fill([make('h2', 'il-h', 'תוקף הקוד הסתיים'), make('p', '', 'סגור בטלוויזיה את מסך הקוד, פתח אותו שוב, וסרוק את הקוד החדש.')]);
+      fill([make('h2', 'il-h', 'תוקף הקוד הסתיים'), make('p', '', 'סגור את מסך הקוד במכשיר השני, פתח אותו שוב, וסרוק את הקוד החדש.')]);
     });
   }
-  window.__importList = { fromVideo: fromVideo, youtubeId: youtubeId, parse: parse, look: look, plain: plain };
+  window.__importList = { open: open, receive: function () { show(); onTv(); }, fromVideo: fromVideo, youtubeId: youtubeId, parse: parse, look: look, plain: plain };
 })();

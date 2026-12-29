@@ -7,6 +7,6 @@
     { "source": "/link", "destination": "/link.html" },
     { "source": "/spotify", "destination": "/spotify.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
-    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js|karaoke\\.js|sync\\.js|shared\\.js|settings\\.js|import-list\\.js|notes\\.js|screenshot\\.js|ocr/|song-settings\\.js|spotify|link|privacy).*)", "destination": "/api/site?path=:path" }
+    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js|karaoke\\.js|sync\\.js|shared\\.js|codes\\.js|settings\\.js|import-list\\.js|notes\\.js|screenshot\\.js|ocr/|song-settings\\.js|spotify|link|privacy).*)", "destination": "/api/site?path=:path" }
   ]
 }
