@@ -119,6 +119,12 @@
     // בשלט: מסגרת בצבע הטקסט, כדי שתבלוט ליד המסגרות הצבעוניות
     'html.tv-keys .tl button:focus{outline:4px solid var(--text)!important;outline-offset:2px!important}' +
     '.pills-top>.pill.tl-open{order:1;--c:#8fd16a}' +
+    // מסך נמוך ורחב (טלוויזיה): הכול נכנס בלי גלילה, אחרת הכותרת וה-✕ נחתכים
+    '@media(max-height:600px) and (min-width:800px){.bt.tl-page{padding-block:8px}.tl-page .bt-head{margin-bottom:6px}.tl-page .bt-head h2{font-size:19px}.tl-page .bt-x{width:36px;height:36px}' +
+    '.tl{grid-template-columns:5fr 7fr;gap:12px;max-width:none}.tl-card{padding:9px 12px}.tl-card h3{margin-bottom:4px;font-size:16px}.tl-card p{margin-top:7px;font-size:13px}' +
+    '.tl-big{font-size:50px}.tl-dots{height:16px;margin-top:5px}.tl-dots i{width:13px;height:13px}.tl-row{gap:7px;margin-top:8px}.tl-row button{min-height:44px;padding:6px 11px;font-size:16px}' +
+    '.tl-row.tl-picks{margin-top:4px}.tl-picks button{min-height:39px;padding:4px 12px;font-size:14.5px}.tl-say{min-height:24px;margin-top:10px;font-size:17px}.tl-meter{height:26px;margin-top:8px}' +
+    '.tl-strings{grid-template-columns:repeat(6,1fr);gap:7px;margin-top:7px}.tl-strings button{padding:11px 2px;font-size:16px}.tl-strings small{font-size:13px}}' +
     '@media print{.tl-chip,.tl-open{display:none!important}}';
 
   function audio() {
@@ -366,7 +372,7 @@
   function open(back) {
     from = back;
     if (!page) {
-      page = make('div', 'bt');
+      page = make('div', 'bt tl-page');
       page.dir = 'rtl';
       var body = make('div', 'tl');
       body.append(metronomeCard(), tunerCard());

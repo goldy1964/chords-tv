@@ -108,6 +108,9 @@
     '.sm-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.bt .sm-row button{min-height:42px;padding:8px 16px;border:1px solid var(--c);border-radius:999px;background:var(--surface);font-size:15px}.bt .sm-row .sm-on{background:var(--surface-2);font-weight:700}' +
     '.sm-say{min-height:24px;margin:10px 0 0;color:var(--muted)}' +
     'html.tv-keys .sm button:focus{outline:4px solid var(--text)!important;outline-offset:2px!important}' +
+    // בטלוויזיה הכותרת וה-✕ נשארים למעלה גם כשיורדים ברשימה
+    '.sm-page .bt-head{position:sticky;top:calc(-12px - env(safe-area-inset-top));z-index:1;padding:8px 0;background:var(--bg)}' +
+    '@media(max-height:600px) and (min-width:800px){.bt.sm-page{padding-top:6px}.sm-page .bt-head{top:-6px;margin-bottom:0;padding:4px 0}.sm h3{margin:10px 0 7px;font-size:16px}.sm-grid{grid-template-columns:repeat(4,1fr);gap:9px}.bt .sm-card{min-height:52px;padding:5px 12px}.sm-row{margin-top:9px}.bt .sm-row button{min-height:36px;padding:4px 13px;font-size:14px}.sm-say{min-height:0;margin-top:6px}}' +
     '.pills-top>.pill.sm-open{order:-1;--c:#3ddc84}@media print{.sm-open{display:none!important}}';
   var page, body, say, busy = 0, song;
   function text(el) { return el ? el.textContent.trim() : ''; }
@@ -187,7 +190,7 @@
     song = current();
     if (!song) return;
     if (!page) {
-      page = make('div', 'bt');
+      page = make('div', 'bt sm-page');
       page.dir = 'rtl';
       body = make('div', 'sm');
       page.append(window.ytParts.head('🎵 שירים דומים', 'סגור', close), body);

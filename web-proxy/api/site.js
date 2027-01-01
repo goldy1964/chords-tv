@@ -10,6 +10,7 @@ import { patchSongSettings } from '../lib/song-settings.js';
 import { ADD_SONG_HEAD, patchAddSong } from '../lib/add-song.js';
 import { patchJam } from '../lib/jam-hook.js';
 import { patchBusy } from '../lib/busy-hook.js';
+import { FAST } from '../lib/fast.js';
 
 const ORIGIN = 'https://chords-app-db8b6.web.app';
 const OLD_PROXY = 'https://chords-proxy.tommer1999.workers.dev';
@@ -65,16 +66,20 @@ export default async function handler(req, res) {
   qs.delete('path');
   const target = ORIGIN + path + (qs.toString() ? '?' + qs : '');
   try {
-    const r = await fetch(target, { redirect: 'follow' });
+    const r = await fetch(target, { redirect: 'follow', signal: AbortSignal.timeout(15000) });
     const type = r.headers.get('content-type') || 'application/octet-stream';
     res.status(r.status);
     res.setHeader('Content-Type', type);
     const cc = r.headers.get('cache-control');
-    if (cc) res.setHeader('Cache-Control', cc);
+    // ברשת של Vercel הקבצים נשמרים מוכנים ליד המשתמש, עד הפרסום הבא שלנו. אם האתר המקורי לא עונה, ממשיכים עם מה ששמור.
+    const keep = /html/.test(type) ? 's-maxage=300, stale-while-revalidate=604800, stale-if-error=604800' : 's-maxage=86400, stale-while-revalidate=604800, stale-if-error=604800';
+    if (r.ok) res.setHeader('Cache-Control', (cc && !/no-store|private|no-cache/.test(cc) ? cc.replace(/,?\s*s-maxage=\d+/g, '') : 'public, max-age=0') + ', ' + keep);
+    else res.setHeader('Cache-Control', 'no-store');
     if (/javascript|html|json|text/.test(type)) {
       let body = await r.text();
       body = body.split(OLD_PROXY).join(NEW_PROXY);
       if (/html/.test(type)) {
+        body = body.replace(/<head[^>]*>/i, (m) => m + FAST); // לפני הקוד של האתר, כי הוא עוטף את הבקשות שלו
         body = body.replace('</head>', () => TV_HEAD + CLEAR_SEARCH_HEAD + SETTINGS_HEAD + ADD_SONG_HEAD + LIVE_SEARCH + MENU_LEFT + WHATS_NEW + '</head>');
         // כתובת חדשה לקובץ הקוד של האתר, כדי שמכשירים ששמרו את הגרסה הישנה (האיטית) יטענו את המתוקנת
         body = body.replace(/(src="\/assets\/[^"]+\.js)"/, `$1${VERSION}"`);

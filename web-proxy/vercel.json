@@ -1,4 +1,15 @@
 {
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+      { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+      { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+      { "key": "Permissions-Policy", "value": "microphone=(self), camera=(), geolocation=(), payment=(), usb=()" }
+    ] },
+    { "source": "/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }] },
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+  ],
   "redirects": [
     { "source": "/open-spotify/:id([A-Za-z0-9]{16,40})", "destination": "https://open.spotify.com/playlist/:id", "permanent": false }
   ],
@@ -10,6 +21,6 @@
     { "source": "/link", "destination": "/link.html" },
     { "source": "/spotify", "destination": "/spotify.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
-    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js|karaoke\\.js|sync\\.js|shared\\.js|codes\\.js|settings\\.js|import-list\\.js|notes\\.js|tools\\.js|chord-gap\\.js|stage\\.js|home\\.js|similar\\.js|fonts/|screenshot\\.js|ocr/|song-settings\\.js|spotify|link|privacy).*)", "destination": "/api/site?path=:path" }
+    { "source": "/:path((?!api/|live-search\\.js|backing-track\\.js|karaoke\\.js|sync\\.js|shared\\.js|codes\\.js|settings\\.js|import-list\\.js|notes\\.js|tools\\.js|chord-gap\\.js|stage\\.js|home\\.js|similar\\.js|sw\\.js|fonts/|screenshot\\.js|ocr/|song-settings\\.js|spotify|link|privacy).*)", "destination": "/api/site?path=:path" }
   ]
 }

@@ -190,7 +190,7 @@
     var titles = document.querySelector('.song-page .song-titles'), list = playlist(), scroll = view.mode === 'scroll';
     if (titles && titles.children[0]) nameEl.textContent = text(titles.children[0]);
     var artist = titles && titles.children[1] && !titles.children[1].classList.contains('nt-song') ? text(titles.children[1]) : '';
-    infoEl.textContent = [artist, list && 'שיר ' + (list.at + 1) + ' מתוך ' + list.songs.length].filter(Boolean).join(' · ');
+    infoEl.textContent = [artist, list && 'שיר ' + (list.at + 1) + ' מתוך ' + list.songs.length, readyText()].filter(Boolean).join(' · ');
     modeBtns.forEach(function (b) { b.classList.toggle('sg-on', b.mode === view.mode); b.setAttribute('aria-pressed', b.mode === view.mode); });
     box.classList.toggle('sg-scroll', scroll);
     box.classList.toggle('sg-page', !scroll);
@@ -210,6 +210,36 @@
       if (after) { var n = make('b', '', after.title); n.dir = 'auto'; nextBtn.append(n, arrow('M15 5l-7 7 7 7')); }
     }
   }
+  // ---------- השירים הבאים מוכנים מראש ----------
+  // בהופעה מכינים את 5 הבאים, ובנגינה רגילה מפלייליסט רק את הבא. הכול בזיכרון בלבד (lib/fast.js).
+  function following(many) {
+    var list = playlist(), out = [];
+    if (!list) return out;
+    for (var i = list.at + 1; i < list.songs.length && out.length < many; i++) {
+      out.push((window.__songVersion && window.__songVersion(window.__playing.id, i)) || list.songs[i].url);
+    }
+    return out;
+  }
+  var readyFor = '', readyTimer = 0;
+  function prepare() {
+    var fast = window.__fast, next = fast ? following(opened ? 5 : 1) : [], key = opened + next.join();
+    if (!next.length || key === readyFor) return;
+    readyFor = key;
+    clearTimeout(readyTimer);
+    readyTimer = setTimeout(function () { fast.prepare(next, function () { if (opened) paint(); }); }, 2500); // קודם השיר הנוכחי
+  }
+  function readyText() {
+    if (!window.__fast) return '';
+    var next = following(5), n = window.__fast.ready(next);
+    if (navigator.onLine === false) return n ? '⚠ אין אינטרנט. ' + (n === 1 ? 'השיר הבא מוכן' : n + ' השירים הבאים מוכנים') : '⚠ אין אינטרנט';
+    return next.length && n === next.length ? '✓ הבאים מוכנים' : '';
+  }
+  ['online', 'offline'].forEach(function (type) {
+    window.addEventListener(type, function () { readyFor = ''; if (opened) { paint(); prepare(); } });
+  });
+  // רענון או סגירה בטעות באמצע הופעה: הדפדפן שואל קודם
+  window.addEventListener('beforeunload', function (e) { if (opened && !window.ChordsTvApp) { e.preventDefault(); e.returnValue = ''; } });
+
   function turn(d) {
     at = Math.max(0, Math.min(pages - 1, at + d));
     var way = song.dir === 'rtl' ? 1 : -1;
@@ -309,6 +339,7 @@
     box.append(song);
     box.scrollTop = 0;
     fit();
+    prepare();
   }
   function soon() { clearTimeout(timer); timer = setTimeout(refresh, 120); }
   function awake() {
@@ -396,6 +427,7 @@
     document.documentElement.classList.add('sg-open-now');
     window.ytParts.setBehind(true);
     refresh();
+    prepare();
     awake();
     useFont();
     var first = view.mode === 'scroll' ? playBtn : !foot.hidden && !nextBtn.disabled ? nextBtn : modeBtns[0];
@@ -421,6 +453,7 @@
   window.__stage = { open: open, whenReady: function () { wanted = Date.now(); } };
 
   function look() {
+    if (document.querySelector('.song-page .song-body .ln')) prepare();
     var row = document.querySelector('.song-page .pills-top');
     if (row && !row.querySelector('.sg-open')) row.prepend(button('🎤 מצב הופעה', '', open, 'pill sg-open'));
     if (wanted && Date.now() - wanted > 15000) wanted = 0;
