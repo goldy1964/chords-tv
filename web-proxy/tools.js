@@ -1,15 +1,57 @@
-// כלים לנגן: מטרונום וכיוון גיטרה. נפתח מהתפריט הצדדי ומכפתור במסך השיר.
+// כלים לנגן: מטרונום וכיוון כלי נגינה. נפתח מהתפריט הצדדי ומכפתור במסך השיר.
 // נשען על backing-track.js (מסך מלא), שנטען לפניו. המטרונום ממשיך גם כשהמסך סגור, עם כפתור עצירה צף.
 // הצליל מהמיקרופון נבדק במכשיר עצמו בלבד: לא מוקלט, לא נשמר ולא נשלח.
 (function () {
   // ---------- זיהוי גובה הצליל ----------
-  var STRINGS = [['מי עבה', 'E2', 82.41], ['לה', 'A2', 110], ['רה', 'D3', 146.83], ['סול', 'G3', 196], ['סי', 'B3', 246.94], ['מי דק', 'E4', 329.63]];
+// הכיוון המקובל של כל כלי, מהמיתר הראשון שבשורה ועד האחרון. להוספת כלי: מוסיפים כאן שורה.
+  var TUNINGS = [
+    ['guitar', 'גיטרה', 'E2 A2 D3 G3 B3 E4'],
+    ['dropd', 'גיטרה Drop D', 'D2 A2 D3 G3 B3 E4'],
+    ['bass', 'גיטרה בס', 'E1 A1 D2 G2'],
+    ['bass5', 'בס 5 מיתרים', 'B0 E1 A1 D2 G2'],
+    ['ukulele', 'יוקללי', 'G4 C4 E4 A4'],
+    ['violin', 'כינור', 'G3 D4 A4 E5'],
+    ['viola', 'ויולה', 'C3 G3 D4 A4'],
+    ['cello', "צ'לו", 'C2 G2 D3 A3'],
+    ['mandolin', 'מנדולינה', 'G3 D4 A4 E5'],
+    ['banjo', "בנג'ו 5 מיתרים", 'G4 D3 G3 B3 D4'],
+    ['bouzouki', 'בוזוקי 8 מיתרים', 'C3 F3 A3 D4'],
+    // בלי מיתרים קבועים: מזהים כל תו. המספר - בכמה חצאי טונים התו הכתוב של הכלי גבוה מהתו שנשמע
+    ['any', 'כל כלי אחר', 0],
+    ['bb', 'חצוצרה, קלרינט, סקסופון טנור (סי♭)', 2],
+    ['eb', 'סקסופון אלט (מי♭)', 9],
+    ['f', 'קרן יער (פה)', 7],
+  ];
+  var NOTES = ['C', 'C#', 'D', 'E♭', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B♭', 'B'];
+  function free(t) { return typeof t[2] === 'number'; }
+  function noteName(n) { return HEBREW[n[0]] + (n[1] === '#' ? ' דיאז' : n[1] ? ' במול' : ''); }
+  var HEBREW = { C: 'דו', D: 'רה', E: 'מי', F: 'פה', G: 'סול', A: 'לה', B: 'סי' }, STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  // 'A2' -> [שם בעברית, 'A2', 110]. לה של האוקטבה הרביעית = 440
+  function strings(tuning) {
+    if (free(tuning)) return NOTES.map(function (n, i) { // הצליל שנשמע כשהכלי מנגן את התו הכתוב, סביב האוקטבה הרביעית
+      return [noteName(n), n, 440 * Math.pow(2, ((i - tuning[2] + 12) % 12 - 9) / 12)];
+    });
+    return tuning[2].split(' ').map(function (n) { return [HEBREW[n[0]], n, 440 * Math.pow(2, (STEP[n[0]] - 9) / 12 + Number(n[1]) - 4)]; });
+  }
+  var tuning = TUNINGS[0], STRINGS;
+  try { tuning = TUNINGS.filter(function (t) { return t[0] === localStorage.getItem('tunerFor'); })[0] || tuning; } catch (e) { /* אין זיכרון במכשיר */ }
+  function choose(t) { tuning = t; STRINGS = strings(t); }
+  choose(tuning);
   // שיטת McLeod: משווים את הגל לעצמו בהזזות שונות, וההזזה הראשונה שבה הוא חוזר על עצמו היא המחזור
-  function pitch(buf, rate) {
+  // low, high - המיתר הנמוך והגבוה של הכלי: מחפשים רק בסביבה שלהם
+  function pitch(buf, rate, low, high) {
+    if (low < 90) { // צלילים נמוכים צריכים קטע ארוך. מצמצמים את מספר הדגימות, כדי שגם טלפון חלש יספיק
+      var by = high > 500 ? 2 : 4, small = new Float32Array(Math.floor(buf.length / by));
+      for (var k = 0; k < small.length; k++) {
+        for (var j = 0; j < by; j++) small[k] += buf[by * k + j] / by;
+      }
+      buf = small;
+      rate /= by;
+    }
     var n = buf.length, sum = 0, i, lag;
     for (i = 0; i < n; i++) sum += buf[i] * buf[i];
     if (Math.sqrt(sum / n) < 0.006) return 0; // שקט
-    var max = Math.min(Math.floor(rate / 60), n >> 1), min = Math.floor(rate / 500), score = new Float32Array(max + 1);
+    var max = Math.min(Math.floor(rate / (low * 0.75)), n >> 1), min = Math.floor(rate / (high * 1.4)), score = new Float32Array(max + 1);
     for (lag = 0; lag <= max; lag++) {
       var same = 0, power = 0;
       for (i = 0; i < n - lag; i++) { same += buf[i] * buf[i + lag]; power += buf[i] * buf[i] + buf[i + lag] * buf[i + lag]; }
@@ -28,6 +70,10 @@
   }
   // המיתר הקרוב, וכמה סנטים (מאיות חצי טון) הצליל גבוה או נמוך ממנו
   function nearest(hz) {
+    if (free(tuning)) {
+      var steps = 12 * Math.log2(hz / 440) + 69 + tuning[2], whole = Math.round(steps);
+      return { at: whole % 12, cents: (steps - whole) * 100 };
+    }
     var best = null;
     STRINGS.forEach(function (s, i) {
       var cents = 1200 * Math.log2(hz / s[2]);
@@ -36,7 +82,7 @@
     return best;
   }
 
-  window.__tools = { pitch: pitch, nearest: nearest };
+  window.__tools = { pitch: pitch, nearest: nearest, tunings: TUNINGS, strings: strings, choose: choose };
   if (!window.ytParts) return;
   var make = window.ytParts.make, page, ctx;
 
@@ -53,7 +99,9 @@
     '.tl-meter{position:relative;height:34px;margin:12px 8px 0;border-radius:10px;background:linear-gradient(90deg,transparent 45%,#3ddc8455 45% 55%,transparent 55%) var(--surface-2)}' +
     '.tl-meter i{position:absolute;top:3px;bottom:3px;left:50%;width:4px;margin-left:-2px;border-radius:2px;background:#ffb340;transition:left .1s}' +
     '.tl-good .tl-meter i{background:#3ddc84}.tl-say{min-height:26px;margin-top:10px;font-size:18px;font-weight:600}' +
+    '.tl-picks{margin:0 0 4px}.tl-picks button{min-height:40px;padding:6px 12px;font-size:14px}' +
     '.tl-strings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}' +
+    '.tl-notes{grid-template-columns:repeat(4,1fr)}' +
     '.tl-strings button{padding:9px 4px;border:1px solid var(--pill-border);border-radius:12px;background:var(--surface-2);font-size:16px}' +
     '.tl-strings small{display:block;color:var(--muted);font-size:13px}.tl-strings .bt-on small{color:inherit}' +
     '.tl-chip{position:fixed;z-index:30;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));padding:11px 18px;border:0;border-radius:999px;' +
@@ -80,11 +128,12 @@
   }
 
   // ---------- מטרונום ----------
-  var bpm = 90, beats = 4, clock = 0, next = 0, beat = 0, taps = [], chip, bpmEl, dots, goBtn, beatBtns = [];
+  var bpm = 90, beats = 4, parts = 1, part = 0, partBtns = [], clock = 0, next = 0, beat = 0, taps = [], chip, bpmEl, dots, goBtn, beatBtns = [];
   try {
     var kept = JSON.parse(localStorage.getItem('metronome')) || {};
     if (kept.bpm >= 30 && kept.bpm <= 240) bpm = Math.round(kept.bpm);
-    if ([2, 3, 4, 6].indexOf(kept.beats) >= 0) beats = kept.beats;
+    if (kept.beats >= 2 && kept.beats <= 7) beats = Math.round(kept.beats);
+    if (kept.parts >= 1 && kept.parts <= 4) parts = Math.round(kept.parts);
   } catch (e) { /* אין זיכרון במכשיר */ }
 
   function light(i) {
@@ -96,15 +145,18 @@
   function tick() {
     if (next < ctx.currentTime) next = ctx.currentTime + 0.05;
     while (next < ctx.currentTime + (document.hidden ? 1.3 : 0.12)) {
-      tone(beat === 0 ? 1500 : 1000, next, 0.05, beat === 0 ? 0.6 : 0.35, 'square');
-      setTimeout(light, Math.max(0, (next - ctx.currentTime) * 1000), beat);
-      beat = (beat + 1) % beats;
-      next += 60 / bpm;
+      if (part === 0) {
+        tone(beat === 0 ? 1500 : 1000, next, 0.05, beat === 0 ? 0.6 : 0.35, 'square');
+        setTimeout(light, Math.max(0, (next - ctx.currentTime) * 1000), beat);
+      } else tone(700, next, 0.03, 0.14, 'square'); // חלוקה פנימית: חלש יותר
+      part = (part + 1) % parts;
+      if (part === 0) beat = (beat + 1) % beats;
+      next += 60 / bpm / parts;
     }
   }
   function start() {
     audio();
-    beat = 0;
+    beat = part = 0;
     next = ctx.currentTime + 0.08;
     clock = setInterval(tick, 25);
     show();
@@ -126,11 +178,12 @@
     if (taps.length > 2) setBpm(60000 * (taps.length - 1) / (t - taps[0]));
   }
   function show() {
-    try { localStorage.setItem('metronome', JSON.stringify({ bpm: bpm, beats: beats })); } catch (e) { /* אין זיכרון במכשיר */ }
+    try { localStorage.setItem('metronome', JSON.stringify({ bpm: bpm, beats: beats, parts: parts })); } catch (e) { /* אין זיכרון במכשיר */ }
     if (bpmEl) {
       bpmEl.firstChild.data = bpm;
       goBtn.textContent = clock ? '❚❚ עצור' : '▶ התחל';
       beatBtns.forEach(function (b) { b.classList.toggle('bt-on', b.beats === beats); b.setAttribute('aria-pressed', b.beats === beats); });
+      partBtns.forEach(function (b, i) { b.classList.toggle('bt-on', i + 1 === parts); b.setAttribute('aria-pressed', i + 1 === parts); });
       if (dots.children.length !== beats) {
         dots.textContent = '';
         for (var i = 0; i < beats; i++) dots.appendChild(make('i'));
@@ -161,30 +214,37 @@
       b.setAttribute('aria-label', (d > 0 ? 'מהר יותר ב-' : 'לאט יותר ב-') + Math.abs(d));
       speed.appendChild(b);
     });
-    beatBtns = [2, 3, 4, 6].map(function (n) {
-      var b = button(String(n), function () { beats = n; beat = 0; show(); });
+    beatBtns = [2, 3, 4, 5, 6, 7].map(function (n) {
+      var b = button(String(n), function () { beats = n; beat = part = 0; show(); });
       b.beats = n;
       b.setAttribute('aria-label', n + ' פעימות בתיבה');
       count.appendChild(b);
       return b;
     });
+    var split = make('div', 'tl-row');
+    partBtns = ['רבעים', 'שמיניות', 'טריולות', 'שש־עשריות'].map(function (name, i) {
+      var b = button(name, function () { parts = i + 1; beat = part = 0; show(); });
+      split.appendChild(b);
+      return b;
+    });
     goBtn = button('▶ התחל', function () { if (clock) halt(); else start(); }, 'bt-on');
     go.append(goBtn, button('👆 הקש קצב', tap));
-    card.append(make('h3', '', '⏱ מטרונום'), bpmEl, dots, speed, go, make('p', '', 'כמה פעימות בתיבה:'), count,
+    card.append(make('h3', '', '⏱ מטרונום'), bpmEl, dots, speed, go, make('p', '', 'כמה פעימות בתיבה:'), count, make('p', '', 'חלוקה של כל פעימה:'), split,
       make('p', '', 'אפשר לסגור את המסך ולנגן. המטרונום ימשיך עד שתעצור אותו.'));
     return card;
   }
 
-  // ---------- כיוון גיטרה ----------
+  // ---------- כיוון כלי נגינה ----------
   var mic = null, listening = 0, lastNote = null, say, needle, tuner, micBtn, stringBtns = [], recent = [];
   function mark(i) { stringBtns.forEach(function (b, n) { b.classList.toggle('bt-on', n === i); }); }
   function playString(i) {
     stopMic(); // אחרת המיקרופון שומע את הרמקול
     audio();
     if (lastNote) try { lastNote.stop(); } catch (e) { /* כבר נגמר */ }
-    lastNote = tone(STRINGS[i][2], ctx.currentTime, 3, 0.5, 'triangle');
+    // רמקול של טלפון כמעט לא משמיע צלילי בס, לכן שם משתמשים בגל עשיר יותר בצלילים עיליים
+    lastNote = tone(STRINGS[i][2], ctx.currentTime, 3, STRINGS[i][2] < 120 ? 0.35 : 0.5, STRINGS[i][2] < 120 ? 'sawtooth' : 'triangle');
     mark(i);
-    say.textContent = 'כוון את המיתר עד שהוא נשמע כמו הצליל הזה';
+    say.textContent = free(tuning) ? 'נגן את התו הזה, והשווה לצליל' : 'כוון את המיתר עד שהוא נשמע כמו הצליל הזה';
   }
   function stopMic() {
     clearInterval(listening);
@@ -208,15 +268,16 @@
       if (page.hidden || mine !== asking) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       mic = stream;
       var ear = ctx.createAnalyser();
-      ear.fftSize = 4096;
+      ear.fftSize = 8192;
       var buf = new Float32Array(ear.fftSize);
       ctx.createMediaStreamSource(stream).connect(ear);
       micBtn.textContent = '❚❚ כבה מיקרופון';
-      say.textContent = 'נגן מיתר אחד';
+      say.textContent = (free(tuning) ? 'נגן תו אחד ארוך' : 'נגן מיתר אחד');
       recent = [];
       listening = setInterval(function () {
         ear.getFloatTimeDomainData(buf);
-        var hz = pitch(buf, ctx.sampleRate);
+        var all = free(tuning) ? [41, 1400] : STRINGS.map(function (x) { return x[2]; }), low = Math.min.apply(null, all);
+        var hz = pitch(low < 90 ? buf : buf.subarray(4096), ctx.sampleRate, low, Math.max.apply(null, all));
         if (!hz) { recent = []; return; }
         recent = recent.concat(hz).slice(-5);
         if (recent.length < 3) return;
@@ -234,10 +295,12 @@
     mark(n.at);
     needle.style.left = 50 + Math.max(-48, Math.min(48, n.cents)) + '%';
     tuner.classList.toggle('tl-good', good);
-    say.textContent = 'מיתר ' + STRINGS[n.at][0] + ': ' + (good ? 'מכוון ✓' : n.cents < 0 ? 'נמוך, להדק מעט' : 'גבוה, לשחרר מעט');
+    var name = STRINGS[n.at][0] + ' (\u2066' + STRINGS[n.at][1] + '\u2069)';
+    if (free(tuning)) say.textContent = name + ' · ' + Math.round(hz) + ' הרץ: ' + (good ? 'מכוון ✓' : n.cents < 0 ? 'נמוך מעט' : 'גבוה מעט');
+    else say.textContent = 'מיתר ' + name + ': ' + (good ? 'מכוון ✓' : n.cents < 0 ? 'נמוך, להדק מעט' : 'גבוה, לשחרר מעט');
   }
   function tunerCard() {
-    var strings = make('div', 'tl-strings'), meter = make('div', 'tl-meter'), go = make('div', 'tl-row');
+    var box = make('div', 'tl-strings'), meter = make('div', 'tl-meter'), go = make('div', 'tl-row');
     // באפליקציית האנדרואיד אין עדיין הרשאת מיקרופון, ובטלוויזיה אין מיקרופון: שם מכוונים לפי הצלילים
     var canHear = !window.ChordsTvApp && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
     tuner = make('section', 'tl-card');
@@ -246,22 +309,41 @@
     needle = make('i');
     meter.dir = 'ltr';
     meter.appendChild(needle);
-    stringBtns = STRINGS.map(function (s, i) {
-      var b = button(s[0], function () { playString(i); });
-      var small = make('small', '', s[1]);
-      small.dir = 'ltr';
-      b.appendChild(small);
-      strings.appendChild(b);
+    var picks = make('div', 'tl-row tl-picks'), pickBtns = TUNINGS.map(function (t) {
+      var b = button(t[1], function () {
+        if (lastNote) try { lastNote.stop(); } catch (e) { /* כבר נגמר */ }
+        choose(t);
+        recent = [];
+        try { localStorage.setItem('tunerFor', t[0]); } catch (e) { /* אין זיכרון במכשיר */ }
+        draw();
+      });
+      picks.appendChild(b);
       return b;
     });
-    tuner.append(make('h3', '', '🎸 כיוון גיטרה'));
+    function draw() {
+      pickBtns.forEach(function (b, i) { b.classList.toggle('bt-on', TUNINGS[i] === tuning); b.setAttribute('aria-pressed', TUNINGS[i] === tuning); });
+      box.textContent = '';
+      box.classList.toggle('tl-notes', free(tuning));
+      tuner.classList.remove('tl-good');
+      needle.style.left = '50%';
+      say.textContent = mic ? (free(tuning) ? 'נגן תו אחד ארוך' : 'נגן מיתר אחד') : '';
+      stringBtns = STRINGS.map(function (s, i) {
+        var b = button(s[0], function () { playString(i); }), small = make('small', '', s[1]);
+        small.dir = 'ltr';
+        b.appendChild(small);
+        box.appendChild(b);
+        return b;
+      });
+    }
+    draw();
+    tuner.append(make('h3', '', '🎸 כיוון כלי נגינה'), picks);
     micBtn = null;
     if (canHear) {
       micBtn = button('🎙 הפעל מיקרופון', function () { asking++; if (mic) stopMic(); else startMic(); }, 'bt-on');
       go.appendChild(micBtn);
       tuner.append(go, meter);
     }
-    tuner.append(say, strings, make('p', '', 'לחיצה על מיתר משמיעה את הצליל שלו.' + (canHear ? ' הצליל מהמיקרופון נבדק רק במכשיר שלך, ולא נשמר.' : '')));
+    tuner.append(say, box, make('p', '', 'לחיצה על מיתר או על תו משמיעה את הצליל שלו.' + (canHear ? ' הצליל מהמיקרופון נבדק רק במכשיר שלך, ולא נשמר.' : '')));
     return tuner;
   }
 
@@ -300,7 +382,7 @@
     var after = panel && panel.querySelector('.bt-open');
     if (after && !panel.querySelector('.tl-menu')) {
       var b = make('button', 'menu-item tl-menu'), label = make('span', 'menu-text', 'כלים לנגן');
-      label.appendChild(make('small', '', 'מטרונום וכיוון גיטרה'));
+      label.appendChild(make('small', '', 'מטרונום וכיוון לכל הלהקה'));
       b.append(make('span', 'menu-icon', '⏱'), label);
       b.addEventListener('click', function () { panel.querySelector('.menu-head button').click(); open('.menu-btn'); });
       after.after(b);
