@@ -65,6 +65,11 @@
 
   // ---------- קריאת השיר מהאתר ----------
   function text(el) { return (el.textContent || '').replace(/\u00a0/g, ' '); }
+  function without(el, sel) { // הטקסט של הרכיב, בלי חלק ממנו
+    var copy = el.cloneNode(true);
+    Array.prototype.forEach.call(copy.querySelectorAll(sel), function (x) { x.replaceWith(' '); });
+    return text(copy);
+  }
   function read() {
     var body = document.querySelector('.song-page .song-body'), out = make('div', 'sg-song');
     if (!body || !body.querySelector('.ln')) return null;
@@ -72,7 +77,9 @@
     out.dir = rtl ? 'rtl' : 'ltr';
     var wasEmpty = true;
     Array.prototype.forEach.call(body.querySelectorAll('.ln'), function (ln) {
-      var words = text(ln), head = ln.querySelector('.section'), el;
+      var head = ln.querySelector('.section'), el, words;
+      var again = head && head.classList.contains('repeat-head'); // פזמון חוזר: השורות שלו, אם הוא פתוח, נמצאות בתוך אותה שורה ונקראות בנפרד
+      words = again ? without(head, '.repeat-tag').trim() + (ln.querySelector('.repeat-body .ln') ? '' : ' (חזרה)') : text(ln);
       if (!words.trim()) { if (!wasEmpty) out.append(make('div', 'sg-e')); wasEmpty = true; return; }
       wasEmpty = false;
       if (head) {
@@ -89,7 +96,7 @@
       } else if (ln.querySelector('.chord')) { // שורת אקורדים בלי מילים
         el = make('div', 'sg-t sg-c', Array.prototype.map.call(ln.querySelectorAll('.chord'), function (c) { return text(c).trim(); }).join('  '));
         // סימנים כמו x2 לא נמצאים בתוך אקורד, ואסור לאבד אותם
-        var extra = (words.match(/[x×]\s?\d+|\d+\s?[x×]/gi) || []).join(' ');
+        var extra = without(ln, '.chord').replace(/\s+/g, ' ').trim();
         if (extra) el.textContent += '  ' + extra;
       } else el = make('div', ln.querySelector('.tab-row') ? 'sg-t sg-r' : 'sg-t', words);
       out.append(el);
@@ -280,9 +287,13 @@
     if (!opened) return;
     var fresh = read();
     clearTimeout(lost);
+    if (fresh && leaving && shown() === leaving && Date.now() - leftAt < 15000) { wait.hidden = false; if (song) song.style.visibility = 'hidden'; return; }
+    leaving = '';
+    if (song) song.style.visibility = '';
     if (!fresh) { // השיר הבא נטען. אם הוא לא מגיע, חוזרים לאתר שמסביר מה קרה
       wait.hidden = false;
-      lost = setTimeout(function () { if (opened && !read()) close(); }, 9000);
+      if (song) song.style.visibility = 'hidden';
+      lost = setTimeout(function () { if (opened && !read()) close(); }, 15000);
       return;
     }
     wait.hidden = true;
@@ -345,7 +356,19 @@
     document.body.append(page);
     place();
   }
-  function go(re) { var b = siteButton(re); if (b) { b.click(); soon(); } }
+  // השיר הישן נשאר במסך של האתר עד שהחדש נטען, ולכן מחכים עד שהתוכן מתחלף
+  var leaving = '', leftAt = 0;
+  function shown() { var t = document.querySelector('.song-page .song-titles'), b = document.querySelector('.song-page .song-body'); return (t ? text(t) : '') + '|' + (b ? text(b).slice(0, 400) : ''); }
+  function go(re) {
+    var b = siteButton(re);
+    if (!b || b.disabled) return;
+    play(false);
+    leaving = shown();
+    leftAt = Date.now();
+    b.click();
+    refresh();
+    setTimeout(refresh, 15200); // השיר לא הגיע: מפסיקים לחכות
+  }
   function place() { // במסך נמוך ורחב הכפתורים ליד שם השיר
     if (!page) return;
     var top = page.firstChild, low = innerHeight <= 600 && innerWidth >= 700;
@@ -367,6 +390,7 @@
   }
   function close() {
     opened = false;
+    leaving = '';
     play(false);
     clearTimeout(lost);
     if (lock) { lock.release(); lock = null; }
