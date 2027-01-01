@@ -40,6 +40,8 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   '<script src="/jam-list.js" defer></script>' +
   // הודעה ברורה כשאתר האקורדים עמוס ושיר לא נפתח (הקובץ busy.js, נשען על backing-track.js)
   '<script src="/busy.js" defer></script>' +
+  // מטרונום וכיוון גיטרה (הקובץ tools.js, נשען על backing-track.js), ורווח בין אקורדים צמודים (הקובץ chord-gap.js)
+  '<script src="/tools.js" defer></script><script src="/chord-gap.js" defer></script>' +
   // ניווט חכם: חזרה ללחיצה האחרונה ולמקום הגלילה, צעד אחד בכל "חזור" (הקובץ nav-back.js)
   '<script src="/nav-back.js" defer></script>';
 // "מספר גרסה" שנוסף לכתובת של קובצי הקוד, כדי שמכשירים ששמרו גרסה ישנה יטענו את החדשה. מעלים אותו בכל שינוי בקוד.
