@@ -33,12 +33,12 @@
     '.sg{--c:#5b96ff;position:fixed;inset:0;z-index:39;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;background:#000;color:#fff;direction:rtl;' +
     'padding:calc(12px + env(safe-area-inset-top)) 22px calc(12px + env(safe-area-inset-bottom));font-family:"Stage heebo",system-ui,sans-serif}' +
     '.sg[hidden],.sg [hidden]{display:none!important}' +
-    '.sg button{font:700 16px "Stage heebo",system-ui,sans-serif;color:#fff;cursor:pointer;min-height:44px;padding:0 14px;border:2px solid var(--c,#5b96ff);border-radius:22px;background:#000}' +
+    '.sg button{font:700 16px "Stage heebo",system-ui,sans-serif;color:#fff;cursor:pointer;min-height:44px;padding:0 14px;border:1px solid var(--c,#5b96ff);border-radius:22px;background:#000}' +
     '.sg button:disabled{opacity:.35;cursor:default}' +
     '.sg-top,.sg-tools,.sg-foot{display:flex;align-items:center;gap:10px;flex:none}' +
     '.sg-name{flex:1;min-width:0}.sg-name b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:24px;font-weight:800;line-height:1.2}' +
     '.sg-name span{color:#b4b4bc;font-size:15px}' +
-    '.sg .sg-on{background:var(--c);color:#08142b}.sg .sg-x{--c:#26262b;background:#26262b;width:44px;padding:0;flex:none}' +
+    '.sg .sg-on{background:#1b2436;color:#9dbfff}.sg .sg-x{--c:#26262b;background:#26262b;width:44px;padding:0;flex:none}' +
     '.sg-tools button{white-space:nowrap}.sg .sg-pick{--c:#a78bfa}.sg-size{--c:#ff7ac0;direction:ltr;display:flex;gap:6px}.sg-speed{--c:#4fd8d0;display:flex;gap:6px}.sg-pages{--c:#ffc629;display:flex;gap:6px;align-items:center}' +
     '.sg-box{flex:1;min-height:0;position:relative;overflow:hidden}.sg-box.sg-scroll{overflow-y:auto;scrollbar-width:none}.sg-box::-webkit-scrollbar{display:none}' +
     '.sg-song{column-gap:' + GAP + 'px;column-fill:auto;font-weight:650;line-height:1.18}' +
@@ -49,7 +49,10 @@
     '.sg-t{display:block;white-space:pre-wrap;break-inside:avoid}.sg-r{white-space:pre;direction:ltr;text-align:start;overflow:hidden}' +
     '.sg-h{display:block;color:#57b8ff;font-size:.82em;font-weight:800;break-after:avoid;break-inside:avoid;padding-top:.15em}.sg-h.sg-ch{color:#3ddc84}' +
     '.sg-e{height:.55em}.sg-song[dir=rtl]>.sg-t.sg-c{text-align:right}' +
-    '.sg-foot button{--c:#5b96ff;min-height:50px;font-size:18px}.sg-foot .sg-next{--c:#3ddc84;flex:1;min-width:0;background:#3ddc84;color:#0b1a11;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    // קטן ועדין באמצע, בלי פס ובלי משטח צבע מלא: העין צריכה להישאר על השיר (בקשת המשתמש, 1.1.2027)
+    '.sg-foot{justify-content:center;gap:8px}.sg-foot button{--c:#3a3a42;display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:0 16px;border-width:1px;background:#141417;color:#d6d6dc;font-size:15px;font-weight:500}' +
+    '.sg-foot .sg-next{max-width:min(420px,65vw)}.sg-next b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7ee2a8;font-weight:700}' +
+    '.sg-foot svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}' +
     '.sg-thin .sg-song{font-weight:450}.sg-thin .sg-c{font-weight:700}' +
     '.sg-fonts{position:absolute;inset:0;z-index:2;overflow-y:auto;padding:16px 22px;background:#000}.sg-fonts>div{max-width:720px;margin:0 auto 10px}' +
     '.sg-fonts h2{flex:1;margin:0;font-size:22px}.sg .sg-font{--c:#4a4a52;display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;margin-bottom:8px;padding:8px 18px;border-radius:16px;text-align:start}' +
@@ -60,7 +63,7 @@
     '.pills-top>.pill.sg-open{order:-1;--c:#ffc629;border-color:#ffc629}' +
     '@media(max-width:700px){.sg{padding-inline:12px;gap:8px}.sg-name b{font-size:20px}.sg-tools{flex-wrap:wrap}.sg button{padding:0 11px;font-size:15px}}' +
     // מסך נמוך (טלוויזיה, טלפון לרוחב): הכפתורים עולים לשורת הכותרת, ונשאר יותר מקום לשיר
-    '@media(max-height:600px){.sg{padding-block:8px;gap:6px}.sg-name b{font-size:20px}.sg-foot button{min-height:40px;font-size:16px}.sg button{min-height:38px}.sg .sg-x{width:38px}}' +
+    '@media(max-height:600px){.sg{padding-block:8px;gap:6px}.sg-name b{font-size:20px}.sg button,.sg-foot button{min-height:36px}.sg .sg-x{width:38px}}' +
     '@media print{.sg,.sg-open{display:none!important}}';
 
   // ---------- קריאת השיר מהאתר ----------
@@ -203,7 +206,8 @@
       prevBtn.disabled = !prev || prev.disabled;
       nextBtn.disabled = !next || next.disabled;
       var after = list.songs[list.at + 1];
-      nextBtn.textContent = after ? 'השיר הבא: ' + after.title : 'זה השיר האחרון';
+      nextBtn.textContent = after ? 'הבא:' : 'זה השיר האחרון';
+      if (after) { var n = make('b', '', after.title); n.dir = 'auto'; nextBtn.append(n, arrow('M15 5l-7 7 7 7')); }
     }
   }
   function turn(d) {
@@ -297,6 +301,7 @@
       return;
     }
     wait.hidden = true;
+    window.ytParts.setBehind(true); // הודעת "האתר עמוס" (busy.js) שנסגרה החזירה את הסימון לדף שמאחור
     if (song && song.dir === fresh.dir && song.innerHTML === fresh.innerHTML) return paint();
     play(false);
     if (song) song.remove();
@@ -349,7 +354,8 @@
     wait.hidden = true;
     box.append(wait);
     foot = make('div', 'sg-foot');
-    prevBtn = button('השיר הקודם', '', function () { go(/הקודם/); });
+    prevBtn = button('', 'השיר הקודם', function () { go(/הקודם/); });
+    prevBtn.append(arrow('M9 5l7 7-7 7'), 'הקודם');
     nextBtn = button('', '', function () { go(/הבא/); }, 'sg-next');
     foot.append(prevBtn, nextBtn);
     page.append(top, tools, box, foot);
@@ -359,6 +365,14 @@
   // השיר הישן נשאר במסך של האתר עד שהחדש נטען, ולכן מחכים עד שהתוכן מתחלף
   var leaving = '', leftAt = 0;
   function shown() { var t = document.querySelector('.song-page .song-titles'), b = document.querySelector('.song-page .song-body'); return (t ? text(t) : '') + '|' + (b ? text(b).slice(0, 400) : ''); }
+  function arrow(d) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', d);
+    svg.append(p);
+    return svg;
+  }
   function go(re) {
     var b = siteButton(re);
     if (!b || b.disabled) return;
