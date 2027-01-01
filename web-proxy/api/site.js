@@ -44,6 +44,8 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   '<script src="/tools.js" defer></script><script src="/chord-gap.js" defer></script>' +
   // מצב הופעה (הקובץ stage.js) ומסך הבית (הקובץ home.js, אחרי song-settings.js ו-stage.js). הגופנים בתיקייה fonts/
   '<script src="/stage.js" defer></script><script src="/home.js" defer></script>' +
+  // "שירים דומים" במסך השיר (הקובץ similar.js, נשען על import-list.js)
+  '<script src="/similar.js" defer></script>' +
   // ניווט חכם: חזרה ללחיצה האחרונה ולמקום הגלילה, צעד אחד בכל "חזור" (הקובץ nav-back.js)
   '<script src="/nav-back.js" defer></script>';
 // "מספר גרסה" שנוסף לכתובת של קובצי הקוד, כדי שמכשירים ששמרו גרסה ישנה יטענו את החדשה. מעלים אותו בכל שינוי בקוד.
