@@ -42,6 +42,8 @@ const LIVE_SEARCH = '<script src="/live-search.js" defer></script>' +
   '<script src="/busy.js" defer></script>' +
   // מטרונום וכיוון כלי נגינה (הקובץ tools.js, נשען על backing-track.js), ורווח בין אקורדים צמודים (הקובץ chord-gap.js)
   '<script src="/tools.js" defer></script><script src="/chord-gap.js" defer></script>' +
+  // מצב הופעה (הקובץ stage.js) ומסך הבית (הקובץ home.js, אחרי song-settings.js ו-stage.js). הגופנים בתיקייה fonts/
+  '<script src="/stage.js" defer></script><script src="/home.js" defer></script>' +
   // ניווט חכם: חזרה ללחיצה האחרונה ולמקום הגלילה, צעד אחד בכל "חזור" (הקובץ nav-back.js)
   '<script src="/nav-back.js" defer></script>';
 // "מספר גרסה" שנוסף לכתובת של קובצי הקוד, כדי שמכשירים ששמרו גרסה ישנה יטענו את החדשה. מעלים אותו בכל שינוי בקוד.
