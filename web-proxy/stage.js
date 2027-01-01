@@ -50,8 +50,8 @@
     '.sg-h{display:block;color:#57b8ff;font-size:.82em;font-weight:800;break-after:avoid;break-inside:avoid;padding-top:.15em}.sg-h.sg-ch{color:#3ddc84}' +
     '.sg-e{height:.55em}.sg-song[dir=rtl]>.sg-t.sg-c{text-align:right}' +
     // קטן ועדין באמצע, בלי פס ובלי משטח צבע מלא: העין צריכה להישאר על השיר (בקשת המשתמש, 1.1.2027)
-    '.sg-foot{justify-content:center;gap:8px}.sg-foot button{--c:#3a3a42;display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:0 16px;border-width:1px;background:#141417;color:#d6d6dc;font-size:15px;font-weight:500}' +
-    '.sg-foot .sg-next{max-width:min(420px,65vw)}.sg-next b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7ee2a8;font-weight:700}' +
+    '.sg-foot{justify-content:center;gap:8px}.sg-foot button{--c:#5b96ff;display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:0 16px;border-width:2px;background:#141417;color:#d6d6dc;font-size:15px;font-weight:500}' +
+    '.sg-foot .sg-next{--c:#3ddc84;max-width:min(420px,65vw)}.sg-next b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7ee2a8;font-weight:700}' +
     '.sg-foot svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}' +
     '.sg-thin .sg-song{font-weight:450}.sg-thin .sg-c{font-weight:700}' +
     '.sg-fonts{position:absolute;inset:0;z-index:2;overflow-y:auto;padding:16px 22px;background:#000}.sg-fonts>div{max-width:720px;margin:0 auto 10px}' +
