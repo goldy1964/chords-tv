@@ -7,9 +7,9 @@
   var STYLES = [
     ['שירי ארץ ישראל', 'he', ['ירושלים של זהב|נעמי שמר', 'על כל אלה|נעמי שמר', 'לו יהי|נעמי שמר', 'חורשת האקליפטוס|נעמי שמר', 'אנחנו שנינו מאותו הכפר|נעמי שמר', 'הכניסיני תחת כנפך|אריק איינשטיין',
       'לונדון|חוה אלברשטיין', 'שיר לשלום|להקת הנחל', 'בלדה לחובש|יהורם גאון', 'עוד לא אהבתי די|יהורם גאון', 'מה אברך|רבקה זהר', 'הדרך אל הכפר|רבקה זהר', 'באב אל וואד|שושנה דמארי', 'כלניות|שושנה דמארי']],
-    ['רוק ישראלי', 'he', ['יושב על הגדר|כוורת', 'שיר המכולת|כוורת', 'המגפיים של ברוך|כוורת', 'נתתי לה חיי|כוורת', 'סוף עונת התפוזים|תמוז', 'אין מקום אחר|משינה', 'אהובתי|משינה', 'רכבת לילה לקהיר|משינה', 'להתראות נעורים שלום אהבה|משינה',
+    ['רוק ישראלי', 'he', ['שיר המכולת|כוורת', 'המגפיים של ברוך|כוורת', 'נתתי לה חיי|כוורת', 'סוף עונת התפוזים|תמוז', 'אין מקום אחר|משינה', 'אהובתי|משינה', 'רכבת לילה לקהיר|משינה', 'להתראות נעורים שלום אהבה|משינה',
       'טיפ טיפה|טיפקס', 'יושבים בבית קפה|טיפקס', 'קח אותי|היהודים', 'מכה אפורה|מוניקה סקס', 'על הרצפה|מוניקה סקס', 'זמן סוכר|איפה הילד', 'ניצוצות|כנסיית השכל', 'רדיו חזק|תיסלם']],
-    ['שירי משוררים וזמרים־יוצרים', 'he', ['אני ואתה|אריק איינשטיין', 'עוף גוזל|אריק איינשטיין', 'סע לאט|אריק איינשטיין', 'אדם בתוך עצמו|שלום חנוך', 'מחכים למשיח|שלום חנוך', 'קח לך אישה|שלום חנוך', 'טרמינל לומינלט|מאיר אריאל', 'נשל הנחש|מאיר אריאל', 'עטור מצחך|אריק איינשטיין',
+    ['שירי משוררים וזמרים־יוצרים', 'he', ['אני ואתה|אריק איינשטיין', 'עוף גוזל|אריק איינשטיין', 'סע לאט|אריק איינשטיין', 'אדם בתוך עצמו|שלום חנוך', 'מחכים למשיח|שלום חנוך', 'קח לך אישה|שלום חנוך', 'טרמינל לומינלט|מאיר אריאל', 'נשל הנחש|מאיר אריאל', 'עטור מצחך|אריק איינשטיין', 'יושב על הגדר|אריק איינשטיין',
       'יש בי אהבה|אריק איינשטיין', 'משבר אמון|דני ליטני', 'זן נדיר|קורין אלאל', 'אין לי ארץ אחרת|קורין אלאל', 'שיר אהבה בדואי|דויד ברוזה', 'יהיה טוב|דויד ברוזה', 'מתחת לשמיים|דויד ברוזה', 'האישה שאיתי|דויד ברוזה', 'תרקוד|שלמה ארצי']],
     ['פופ־רוק ישראלי', 'he', ['תרקוד|שלמה ארצי', 'ירח|שלמה ארצי', 'גבר הולך לאיבוד|שלמה ארצי', 'פתאום כשלא באת|שלמה ארצי', 'פנים אל מול פנים|יהודה פוליקר', 'הצל ואני|יהודה פוליקר', 'דברים שרציתי לומר|יהודה פוליקר',
       'אור הירח|אביב גפן', 'לבכות לך|אביב גפן', 'בואי|עידן רייכל', 'ממעמקים|עידן רייכל', 'רוב השעות|עידן רייכל', 'אם אלה החיים|קרן פלס', 'תתארו לכם|שלמה ארצי', 'יש לך אותי|רמי קלינשטיין', 'תפוחים ותמרים|רמי קלינשטיין', 'שביל הבריחה|ריטה', 'לאורך הים|עפרה חזה', 'שיר הפרחה|עפרה חזה', 'תפילה|עפרה חזה', 'בוא|ריטה']],
@@ -44,7 +44,14 @@
   var also = {};
   Object.keys(ALSO).forEach(function (k) { also[norm(k)] = norm(ALSO[k]); });
   function artistKey(a) { var k = norm(a); return also[k] || k; }
-  function sameArtist(a, b) { // "דני ליטני ויהודית רביץ" הוא גם דני ליטני
+  // "Danny Sanderson (דני סנדרסון)" - כך Ultimate Guitar כותב אמנים ישראלים: בודקים כל אחד מהשמות
+  function names(a) {
+    var m = /^(.*?)\s*[([](.+?)[)\]]\s*$/.exec(String(a || ''));
+    return m && m[1] ? [m[1], m[2]] : [a];
+  }
+  function hebrewName(a) { return names(a).filter(function (n) { return /[\u05d0-\u05ea]/.test(n); })[0] || names(a)[0] || ''; }
+  function sameArtist(a, b) { return names(a).some(function (x) { return names(b).some(function (y) { return sameName(x, y); }); }); }
+  function sameName(a, b) { // "דני ליטני ויהודית רביץ" הוא גם דני ליטני
     a = artistKey(a); b = artistKey(b);
     return !!a && !!b && (a === b || (' ' + a + ' ').indexOf(' ' + b + ' ') >= 0 || (b.length > 4 && a.indexOf(b + ' ו') === 0));
   }
@@ -101,14 +108,14 @@
     '.sm-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.bt .sm-row button{min-height:42px;padding:8px 16px;border:1px solid var(--c);border-radius:999px;background:var(--surface);font-size:15px}.bt .sm-row .sm-on{background:var(--surface-2);font-weight:700}' +
     '.sm-say{min-height:24px;margin:10px 0 0;color:var(--muted)}' +
     'html.tv-keys .sm button:focus{outline:4px solid var(--text)!important;outline-offset:2px!important}' +
-    '.pills-top>.pill.sm-open{order:1;--c:#3ddc84}@media print{.sm-open{display:none!important}}';
+    '.pills-top>.pill.sm-open{order:-1;--c:#3ddc84}@media print{.sm-open{display:none!important}}';
   var page, body, say, busy = 0, song;
   function text(el) { return el ? el.textContent.trim() : ''; }
   function current() {
     var t = document.querySelector('.song-page .song-titles');
     if (!t || !t.children[0]) return null;
     var a = t.children[1];
-    return { title: text(t.children[0]), artist: a && !a.classList.contains('nt-song') ? text(a) : '' };
+    return { title: text(t.children[0]), artist: a && !a.classList.contains('nt-song') ? hebrewName(text(a)) : '' };
   }
   function button(cls, color, t, onClick) {
     var b = make('button', cls, t);
@@ -126,15 +133,17 @@
   }
   function go(s) {
     if (s.url) { close(); window.__openSong(s.url); return; }
-    var turn = ++busy, words = s.title + ' ' + s.artist, finder = window.__importList && window.__importList.look;
-    if (!finder) return search(words);
+    var turn = ++busy, finder = window.__importList && window.__importList.look;
+    // בלי התאמה ברורה מחפשים לפי שם השיר בלבד: כך הוא בראש התוצאות גם אם הזמר שרשום כאן שונה מזה שבאתר
+    if (!finder) return search(s.title);
+    setTimeout(function () { if (turn === busy && !page.hidden) search(s.title); }, 7000); // אתר איטי: לא משאירים את הנגן מחכה
     say.textContent = 'מחפש אקורדים ל"' + s.title + '"…';
     finder({ a: s.title, b: s.artist, sure: true }).then(function (r) {
       if (turn !== busy || page.hidden) return;
       var hit = r.hits[0];
       if (hit && hit.points >= 23) { close(); window.__openSong(hit.url); } // שם זהה, ואמן זהה או כתוב בשפה אחרת
       else if (r.failed && !hit) say.textContent = 'אתר האקורדים עמוס כרגע. נסה שוב בעוד כמה דקות.';
-      else search(words);
+      else search(s.title);
     });
   }
   function cards(list, from) {
@@ -198,9 +207,11 @@
     focus();
     setTimeout(focus, 250);
   }
+  // ליד "מצב הופעה", בתחילת השורה: בטלפון השורה נגללת לצד, וכפתור בסופה לא נראה
+  function place(row, b) { var stage = row.querySelector('.sg-open'); if (stage) stage.after(b); else row.prepend(b); }
   function look() {
     var row = document.querySelector('.song-page .pills-top');
-    if (row && !row.querySelector('.sm-open')) row.prepend(button('pill sm-open', '#3ddc84', '🎵 שירים דומים', open));
+    if (row && !row.querySelector('.sm-open')) place(row, button('pill sm-open', '#3ddc84', '🎵 שירים דומים', open));
   }
   document.head.appendChild(make('style', '', CSS));
   new MutationObserver(look).observe(document.documentElement, { childList: true, subtree: true });
