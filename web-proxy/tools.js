@@ -27,6 +27,10 @@
   function noteName(n) { return HEBREW[n[0]] + (n[1] === '#' ? ' דיאז' : n[1] ? ' במול' : ''); }
   var HEBREW = { C: 'דו', D: 'רה', E: 'מי', F: 'פה', G: 'סול', A: 'לה', B: 'סי' }, STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   // 'A2' -> [שם בעברית, 'A2', 110]. לה של האוקטבה הרביעית = 440
+  // צבע לכל משפחת כלים, וצבע לכל מיתר או תו
+  var FAMILY = { guitar: '#ff9f43', dropd: '#ff9f43', bass: '#ff9f43', bass5: '#ff9f43', violin: '#a78bfa', viola: '#a78bfa', cello: '#a78bfa',
+    ukulele: '#3ddc84', mandolin: '#3ddc84', banjo: '#3ddc84', bouzouki: '#3ddc84', any: '#2fd4e6', bb: '#ff7ac0', eb: '#ff7ac0', f: '#ff7ac0' };
+  var RAINBOW = ['#ff7d7d', '#ff9f43', '#ffc629', '#3ddc84', '#57b8ff', '#c084fc'];
   function strings(tuning) {
     if (free(tuning)) return NOTES.map(function (n, i) { // הצליל שנשמע כשהכלי מנגן את התו הכתוב, סביב האוקטבה הרביעית
       return [noteName(n), n, 440 * Math.pow(2, ((i - tuning[2] + 12) % 12 - 9) / 12)];
@@ -106,6 +110,14 @@
     '.tl-strings small{display:block;color:var(--muted);font-size:13px}.tl-strings .bt-on small{color:inherit}' +
     '.tl-chip{position:fixed;z-index:30;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));padding:11px 18px;border:0;border-radius:999px;' +
     'background:#ffb340;color:#141414;font:700 15px system-ui,sans-serif;box-shadow:0 3px 12px #0008;cursor:pointer}.tl-chip[hidden]{display:none}' +
+    // צבע לכל תיבה (--c), כמו במסך השיר: במסגרת תמיד, ובכל הכפתור כשהוא נבחר
+    '.tl-card{--c:#ffc629;border-color:var(--c)}.tl-card.tl-tuner{--c:#4fd8d0}.tl-card h3{color:var(--c)}' +
+    '[data-theme=light] .tl-card h3{color:inherit}' +
+    '.tl-row button,.tl-strings button{border:2px solid var(--c)}' +
+    '.bt .tl button.bt-on{background:var(--c);border-color:var(--c);color:#141414}' +
+    '.tl-speed{--c:#2fd4e6}.tl-go{--c:#3ddc84}.tl-go button+button{--c:#ff7d7d}.tl-count{--c:#5b96ff}.tl-split{--c:#f27be0}' +
+    // בשלט: מסגרת בצבע הטקסט, כדי שתבלוט ליד המסגרות הצבעוניות
+    'html.tv-keys .tl button:focus{outline:4px solid var(--text)!important;outline-offset:2px!important}' +
     '.pills-top>.pill.tl-open{order:1;--c:#8fd16a}' +
     '@media print{.tl-chip,.tl-open{display:none!important}}';
 
@@ -204,7 +216,7 @@
     return b;
   }
   function metronomeCard() {
-    var card = make('section', 'tl-card'), speed = make('div', 'tl-row'), count = make('div', 'tl-row'), go = make('div', 'tl-row');
+    var card = make('section', 'tl-card'), speed = make('div', 'tl-row tl-speed'), count = make('div', 'tl-row tl-count'), go = make('div', 'tl-row tl-go');
     bpmEl = make('div', 'tl-big', String(bpm));
     bpmEl.appendChild(make('small', '', 'פעימות בדקה'));
     dots = make('div', 'tl-dots');
@@ -221,7 +233,7 @@
       count.appendChild(b);
       return b;
     });
-    var split = make('div', 'tl-row');
+    var split = make('div', 'tl-row tl-split');
     partBtns = ['רבעים', 'שמיניות', 'טריולות', 'שש־עשריות'].map(function (name, i) {
       var b = button(name, function () { parts = i + 1; beat = part = 0; show(); });
       split.appendChild(b);
@@ -303,7 +315,7 @@
     var box = make('div', 'tl-strings'), meter = make('div', 'tl-meter'), go = make('div', 'tl-row');
     // באפליקציית האנדרואיד אין עדיין הרשאת מיקרופון, ובטלוויזיה אין מיקרופון: שם מכוונים לפי הצלילים
     var canHear = !window.ChordsTvApp && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
-    tuner = make('section', 'tl-card');
+    tuner = make('section', 'tl-card tl-tuner');
     say = make('div', 'tl-say');
     say.setAttribute('role', 'status');
     needle = make('i');
@@ -317,6 +329,7 @@
         try { localStorage.setItem('tunerFor', t[0]); } catch (e) { /* אין זיכרון במכשיר */ }
         draw();
       });
+      b.style.setProperty('--c', FAMILY[t[0]]);
       picks.appendChild(b);
       return b;
     });
@@ -330,6 +343,7 @@
       stringBtns = STRINGS.map(function (s, i) {
         var b = button(s[0], function () { playString(i); }), small = make('small', '', s[1]);
         small.dir = 'ltr';
+        b.style.setProperty('--c', RAINBOW[i % RAINBOW.length]);
         b.appendChild(small);
         box.appendChild(b);
         return b;
