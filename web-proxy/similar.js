@@ -44,7 +44,14 @@
   var also = {};
   Object.keys(ALSO).forEach(function (k) { also[norm(k)] = norm(ALSO[k]); });
   function artistKey(a) { var k = norm(a); return also[k] || k; }
-  function sameArtist(a, b) { // "דני ליטני ויהודית רביץ" הוא גם דני ליטני
+  // "Danny Sanderson (דני סנדרסון)" - כך Ultimate Guitar כותב אמנים ישראלים: בודקים כל אחד מהשמות
+  function names(a) {
+    var m = /^(.*?)\s*[([](.+?)[)\]]\s*$/.exec(String(a || ''));
+    return m && m[1] ? [m[1], m[2]] : [a];
+  }
+  function hebrewName(a) { return names(a).filter(function (n) { return /[\u05d0-\u05ea]/.test(n); })[0] || names(a)[0] || ''; }
+  function sameArtist(a, b) { return names(a).some(function (x) { return names(b).some(function (y) { return sameName(x, y); }); }); }
+  function sameName(a, b) { // "דני ליטני ויהודית רביץ" הוא גם דני ליטני
     a = artistKey(a); b = artistKey(b);
     return !!a && !!b && (a === b || (' ' + a + ' ').indexOf(' ' + b + ' ') >= 0 || (b.length > 4 && a.indexOf(b + ' ו') === 0));
   }
@@ -101,14 +108,14 @@
     '.sm-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.bt .sm-row button{min-height:42px;padding:8px 16px;border:1px solid var(--c);border-radius:999px;background:var(--surface);font-size:15px}.bt .sm-row .sm-on{background:var(--surface-2);font-weight:700}' +
     '.sm-say{min-height:24px;margin:10px 0 0;color:var(--muted)}' +
     'html.tv-keys .sm button:focus{outline:4px solid var(--text)!important;outline-offset:2px!important}' +
-    '.pills-top>.pill.sm-open{order:1;--c:#3ddc84}@media print{.sm-open{display:none!important}}';
+    '.pills-top>.pill.sm-open{order:-1;--c:#3ddc84}@media print{.sm-open{display:none!important}}';
   var page, body, say, busy = 0, song;
   function text(el) { return el ? el.textContent.trim() : ''; }
   function current() {
     var t = document.querySelector('.song-page .song-titles');
     if (!t || !t.children[0]) return null;
     var a = t.children[1];
-    return { title: text(t.children[0]), artist: a && !a.classList.contains('nt-song') ? text(a) : '' };
+    return { title: text(t.children[0]), artist: a && !a.classList.contains('nt-song') ? hebrewName(text(a)) : '' };
   }
   function button(cls, color, t, onClick) {
     var b = make('button', cls, t);
@@ -198,9 +205,11 @@
     focus();
     setTimeout(focus, 250);
   }
+  // ליד "מצב הופעה", בתחילת השורה: בטלפון השורה נגללת לצד, וכפתור בסופה לא נראה
+  function place(row, b) { var stage = row.querySelector('.sg-open'); if (stage) stage.after(b); else row.prepend(b); }
   function look() {
     var row = document.querySelector('.song-page .pills-top');
-    if (row && !row.querySelector('.sm-open')) row.prepend(button('pill sm-open', '#3ddc84', '🎵 שירים דומים', open));
+    if (row && !row.querySelector('.sm-open')) place(row, button('pill sm-open', '#3ddc84', '🎵 שירים דומים', open));
   }
   document.head.appendChild(make('style', '', CSS));
   new MutationObserver(look).observe(document.documentElement, { childList: true, subtree: true });
